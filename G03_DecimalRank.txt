@@ -1,0 +1,321 @@
+#:: G03. Decimal interval certificate for the swapped cubic-septic family
+#:: Appendix D.3, Theorem 1.3(ii). Run all groups in order. This calculation
+#:: checks the specified minors throughout the three base projections.
+#:: All inputs are supplied below. No previously computed rank is required.
+
+restart:
+
+#:: Group 1. Input cubes and outward integer arithmetic
+#:: The entries of each row are the numerators of a,c,e,g,p at scale 10^23.
+#:: The last four digits of that scale allow an exact radius of 10^(-19).
+#:: A pair [lo,hi] represents the interval [lo/S,hi/S] with S = 10^100.
+
+S := 10^100:
+basePoints := [
+ [-51812634371635210055951,76264555696941081054239,62677845340485648299270,
+   21021848427779604264933,333493538807213806763],
+ [-33312079114215363404059,72247807094488533342083,17696831769940764759234,
+   30080122800996958990448,8208737495410568948316],
+ [49283819205444369842507,187891682441486625631304,-60885352488329044986806,
+   5391901202515600319734,7424802197719870597475]
+]:
+omittedRows := [
+ [7,11,37,47,48,50,52],
+ [3,12,29,37,47,48,52],
+ [3,17,37,38,43,47,48]
+]:
+limitsG03 := [3568/10^9,1207/10^12,5022/10^11]:
+
+intervalProduct := proc(x,y)
+ local a,b,c,d;
+ a:=x[1]*y[1]; b:=x[1]*y[2]; c:=x[2]*y[1]; d:=x[2]*y[2];
+ [floor(min(a,b,c,d)/S),ceil(max(a,b,c,d)/S)]
+end proc:
+
+intervalScale := proc(x,n,d)
+ local a,b;
+ if d<=0 then error "Nonpositive scale denominator" end if;
+ a:=n*x[1]; b:=n*x[2];
+ [floor(min(a,b)/d),ceil(max(a,b)/d)]
+end proc:
+
+#:: Group 2. Sparse polynomials in X,Y,Z
+#:: A table entry at [i,j,k] encloses the coefficient of X^i Y^j Z^k.
+#:: The support proof in D.3 permits truncation above weight 14. The
+#:: monomial X^7 stays in the arithmetic until the final matrix assembly.
+
+monomialsG03 := proc(n)
+ local i,j,k;
+ [seq(seq(seq([i,j,k],i=0..iquo(n-4*k-3*j,2)),
+          j=0..iquo(n-4*k,3)),k=0..iquo(n,4))]
+end proc:
+
+oneTerm := proc(key,val)
+ local f;
+ f:=table();
+ f[key]:=val;
+ return eval(f)
+end proc:
+
+accumulate := proc(f,key,val)
+ local t;
+ if assigned(f[key]) then
+   t:=f[key];
+   f[key]:=[t[1]+val[1],t[2]+val[2]]
+ else
+   f[key]:=val
+ end if;
+ return NULL
+end proc:
+
+plusPoly := proc(f,g)
+ local h,t;
+ h:=table();
+ for t in [indices(f,'nolist')] do h[t]:=f[t] end do;
+ for t in [indices(g,'nolist')] do accumulate(h,t,g[t]) end do;
+ return eval(h)
+end proc:
+
+scaledPoly := proc(f,n,d:=1)
+ local h,t;
+ h:=table();
+ if n<>0 then
+   for t in [indices(f,'nolist')] do h[t]:=intervalScale(f[t],n,d) end do
+ end if;
+ return eval(h)
+end proc:
+
+timesPoly := proc(f,g)
+ local h,t,v,i,j,k,keysG;
+ h:=table();
+ keysG:=[indices(g,'nolist')];
+ for t in [indices(f,'nolist')] do
+   for v in keysG do
+     i:=t[1]+v[1]; j:=t[2]+v[2]; k:=t[3]+v[3];
+     if 2*i+3*j+4*k<=14 then
+       accumulate(h,[i,j,k],intervalProduct(f[t],g[v]))
+     end if
+   end do
+ end do;
+ return eval(h)
+end proc:
+
+#:: Group 3. Focus recurrence on d=0 and b=-3g
+#:: H[n,i] contains the coefficient of u^(n-i) v^i in the energy.
+#:: Equation (27) is evaluated in two stages. First form Y_p H_(n-6),
+#:: then multiply the resulting form by the sextic R.
+
+focusG03 := proc(a,c,e,g,p,r,top)
+ local H,F,T,Y,n,u,k,i,j,t,hp,w;
+ H:=table(); F:=table(); T:=table(); Y:=table();
+ H[2,0]:=table(); H[2,1]:=table(); H[2,2]:=oneTerm([0,0,0],[2*S,2*S]);
+ hp:=plusPoly(oneTerm([0,0,0],[S,S]),scaledPoly(timesPoly(p,p),-1));
+ for n from 4 by 2 to 2*top+4 do
+   for i from 0 to n do T[i]:=table() end do;
+   u:=n-2;
+   for i from 0 to u do
+     t:=eval(H[u,i]);
+     if i>0 then T[i-1]:=plusPoly(T[i-1],scaledPoly(t,-i)) end if;
+     w:=plusPoly(scaledPoly(a,u-i),scaledPoly(e,i));
+     T[i+1]:=plusPoly(T[i+1],timesPoly(t,w));
+     T[i+2]:=plusPoly(T[i+2],scaledPoly(timesPoly(t,g),4*i-3*u));
+     if i<u then
+       T[i+3]:=plusPoly(T[i+3],scaledPoly(timesPoly(t,c),u-i))
+     end if
+   end do;
+   k:=n-6;
+   if k>=2 then
+     for i from 0 to k do Y[i]:=table() end do;
+     for i from 0 to k do
+       t:=eval(H[k,i]);
+       if i>0 then Y[i-1]:=plusPoly(Y[i-1],scaledPoly(t,i)) end if;
+       Y[i]:=plusPoly(Y[i],scaledPoly(timesPoly(t,p),k-2*i));
+       if i<k then
+         Y[i+1]:=plusPoly(Y[i+1],scaledPoly(timesPoly(t,hp),k-i))
+       end if
+     end do;
+     for j from 0 to 6 do
+       for i from 0 to k do
+         T[i+j]:=plusPoly(T[i+j],timesPoly(r[j],Y[i]))
+       end do
+     end do
+   end if;
+   if n>=6 then F[(n-4)/2]:=eval(T[0]) end if;
+   if n<2*top+4 then
+     for i from 0 to n-1 do H[n,i]:=scaledPoly(T[i+1],-1,n-i) end do;
+     H[n,n]:=table()
+   end if
+ end do;
+ return eval(F)
+end proc:
+
+#:: Group 4. The six-equation graph
+#:: The first two pivots are already imposed. Set r0=X, r2=Y, r4=Z.
+#:: For m=3,4,5,6 compute f_m with the next unknown set to zero.
+#:: Its negative divided by the corresponding slope gives r1,r3,r5,r6.
+
+graphG03 := proc(mid)
+ local par,a,c,e,g,p,r,t,v,i,iv,invp,F,q,j;
+ par:=table();
+ for i to 5 do
+   t:=mid[i]; v:=[(t-10000)*10^77,(t+10000)*10^77];
+   par[i]:=oneTerm([0,0,0],v)
+ end do;
+ a:=eval(par[1]); c:=eval(par[2]); e:=eval(par[3]);
+ g:=eval(par[4]); p:=eval(par[5]);
+ iv:=p[[0,0,0]];
+ if iv[1]<=0 then error "The shear interval must be positive" end if;
+ invp:=oneTerm([0,0,0],[floor(S^2/iv[2]),ceil(S^2/iv[1])]);
+ r:=table();
+ for i from 0 to 6 do r[i]:=table() end do;
+ r[0]:=oneTerm([1,0,0],[S,S]);
+ r[2]:=oneTerm([0,1,0],[S,S]);
+ r[4]:=oneTerm([0,0,1],[S,S]);
+ for q in [[3,1,-7,4],[4,3,-15,4],[5,5,-77,20],[6,6,13,8]] do
+   j:=q[1];
+   F:=focusG03(a,c,e,g,p,r,j);
+   v:=scaledPoly(F[j],q[3],q[4]);
+   if j=6 then v:=timesPoly(v,invp) end if;
+   r[q[2]]:=eval(v)
+ end do;
+ return focusG03(a,c,e,g,p,r,15)
+end proc:
+
+#:: Group 5. Coefficient rows for the nine graph polynomials
+#:: The monomials are ordered by (k,j,i) and the rows by (m,k,j,i).
+#:: Keep the specified row set fixed throughout each projected cube.
+
+minorG03 := proc(mid,omit)
+ local cols,F,m,v,t,key,rows,i,j,A,keep,row;
+ cols:=remove(w->evalb(w=[7,0,0]),monomialsG03(14));
+ F:=graphG03(mid);
+ rows:=table(); i:=0;
+ for m from 7 to 15 do
+   for t in monomialsG03(15-m) do
+     i:=i+1;
+     for j to nops(cols) do
+       v:=cols[j];
+       key:=[v[1]-t[1],v[2]-t[2],v[3]-t[3]];
+       if assigned(F[m][key]) then rows[i,j]:=F[m][key]
+       else rows[i,j]:=[0,0] end if
+     end do
+   end do
+ end do;
+ keep:=remove(w->member(w,omit),[$1..i]);
+ if [i,nops(cols),nops(omit),nops(keep)]<>[53,46,7,46] then
+   error "Wrong matrix size or invalid row selection"
+ end if;
+ A:=table();
+ for i to 46 do
+   row:=keep[i];
+   for j to 46 do A[i,j]:=rows[row,j] end do
+ end do;
+ return eval(A)
+end proc:
+
+#:: Group 6. Choose a midpoint preconditioner
+#:: Only this proposal uses floating point. Gauss-Jordan elimination with
+#:: partial pivoting is performed at 118 digits. Truncation toward zero
+#:: gives an integer matrix C representing the fixed multiplier C/S.
+
+preconditionG03 := proc(A)
+ local n,B,C,i,j,k,l,t,pivot,coef;
+ Digits:=118;
+ n:=46; B:=Matrix(n,2*n);
+ for i to n do
+   for j to n do
+     t:=A[i,j];
+     B[i,j]:=evalf((t[1]+t[2])/(2*S))
+   end do;
+   B[i,n+i]:=1
+ end do;
+ for i to n do
+   k:=i;
+   for j from i+1 to n do
+     if abs(B[j,i])>abs(B[k,i]) then k:=j end if
+   end do;
+   if k<>i then
+     for l to 2*n do
+       t:=B[i,l]; B[i,l]:=B[k,l]; B[k,l]:=t
+     end do
+   end if;
+   pivot:=B[i,i];
+   if pivot=0 then error "Zero midpoint pivot in column %1",i end if;
+   for l to 2*n do B[i,l]:=B[i,l]/pivot end do;
+   for j to n do
+     if j<>i then
+       coef:=B[j,i];
+       for l to 2*n do B[j,l]:=B[j,l]-coef*B[i,l] end do
+     end if
+   end do
+ end do;
+ C:=Matrix(n,n);
+ for i to n do
+   for j to n do
+     C[i,j]:=trunc(S*B[i,n+j]);
+     if not type(C[i,j],integer) then error "Nonintegral preconditioner entry" end if
+   end do
+ end do;
+ return C
+end proc:
+
+#:: Group 7. Exact row-sum norm bound
+#:: A[i,j] stores endpoints at scale S and C[i,j] is a fixed integer.
+#:: Subtract the endpoint products from S^2 times the identity, using the
+#:: sign of C[i,k]. The result encloses S^2 times the residual. No rounding
+#:: is needed in this step. Divide by S^2 only after obtaining the maximum.
+
+boundG03 := proc(A)
+ local C,n,i,j,k,lo,hi,row,total,v,t;
+ C:=preconditionG03(A);
+ n:=46;
+ total:=0;
+ for i to n do
+   row:=0;
+   for j to n do
+     if i=j then lo:=S^2 else lo:=0 end if;
+     hi:=lo;
+     for k to n do
+       v:=C[i,k]; t:=A[k,j];
+       if v<0 then
+         lo:=lo-v*t[1]; hi:=hi-v*t[2]
+       else
+         lo:=lo-v*t[2]; hi:=hi-v*t[1]
+       end if
+     end do;
+     row:=row+max(abs(lo),abs(hi))
+   end do;
+   total:=max(total,row)
+ end do;
+ if not type(total,nonnegint) then error "Invalid norm bound" end if;
+ return total/S^2
+end proc:
+
+#:: Group 8. Certification on boxes I, II and III
+#:: Each exact bound must be strictly below the printed threshold and one.
+#:: Consequently each 46 by 46 submatrix is invertible throughout its cube.
+#:: The displayed decimal-grid upper bounds are rounded toward +infinity.
+
+checkG03 := proc()
+ local i,A,b,label,u,results;
+ results:=[];
+ for i to 3 do
+   label:=["I","II","III"][i];
+   A:=minorG03(basePoints[i],omittedRows[i]);
+   b:=boundG03(A);
+   if b>=limitsG03[i] or b>=1 then
+     error "Residual test failed for box %1",label
+   end if;
+   u:=ceil(b*10^19);
+   if u/10^19>=limitsG03[i] then error "Insufficient reporting precision" end if;
+   printf("PASS G03 %s. Omit %a. Rank 46. Residual <= %d/10^19 < %a.\n",
+          label,omittedRows[i],u,limitsG03[i]);
+   results:=[op(results),b]
+ end do;
+ return results
+end proc:
+
+certificatesG03:=checkG03():
+if nops(certificatesG03)<>3 then error "Incomplete decimal checks" end if:
+printf("G03 COMPLETE. All checks passed.\n"):
+

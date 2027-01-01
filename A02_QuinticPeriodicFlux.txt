@@ -1,0 +1,145 @@
+# A02. Pure quintics. Independent verification by polynomial densities
+
+# Theorem 1.1(ii). Section 3.1. Run this worksheet from the first input in Maple 2023.
+# Compute the axial coefficients from the divergence of a polynomial multiple of the
+# field. Compare all seven ordered remainders with those in A01_QuinticFocusIdeal.mw.
+
+restart:
+
+# Group 1. Density through ordinary degree 28
+
+# Section 3.1.1. Normalize the constant density to one and all pure v coefficients of
+# positive degree to zero. Solve for 112 density coefficients and seven axial
+# coefficients. The list d contains all seven unreduced polynomials.
+
+check := proc(ok, msg::string)
+    if not evalb(ok) then error "%1",msg end if;
+    true
+end proc:
+p:=[0,A,B,C,D,E]:
+q:=[-1,Q,K,L,M,N]:
+# density(n,j) is the coefficient of u^(n-j)*v^j in the scalar density.
+density:=proc(n,j)
+    option remember;
+    if n=0 and j=0 then return 1 end if;
+    if j<0 or j>=n then return 0 end if;
+    expand(-res(n,j+1)/(n-j))
+end proc:
+res:=proc(n,j)
+    option remember;
+    local i;
+    expand(add((n-j+1)*p[i+1]*density(n-4,j-i)
+              +(j+1)*q[i+1]*density(n-4,j+1-i),i=0..5))
+end proc:
+d:=[seq(res(4*j,0),j=1..7)]:
+finiteOK:=proc()
+    local i,j,eqs;
+    for i to 7 do
+        eqs:=[seq(expand((4*i-j+1)*density(4*i,j-1)+res(4*i,j)),j=1..4*i)];
+        check(evalb(eqs=[0$(4*i)]),"A non-axial divergence coefficient survived");
+    end do;
+    check(expand(d[1]-Q)=0 and expand(d[2]-(B+L)+(A+K/2)*Q)=0,"First two flux generators");
+    printf("The 119 linear coefficient equations through degree 28 have been verified.\n");
+    true
+end proc():
+
+# Group 2. Seven ordered remainders and two chart identities
+
+# Sections 3.1.1 and 3.1.2. Compute each remainder modulo its predecessors and check the
+# ratio (4 j + 1)/6 to the energy remainder in Section 3.1.1 for j from 1 through 7. Check
+# the two identities for the seventh remainder and retain the original coordinate checks.
+
+ord:=plex(Q,B,D,N,C,A,K,M,L,E):
+coeffsExpected:=[Q,B+L,(2*L*(2*A+K)+3*(D+5*N))/7,
+        2*((2*A+K)*(K*L+3*N)+L*(C+2*M))/11,
+        14*(L*M*(2*A+K)+3*N*(C+2*M))/81,20*L^3*(2*A+K)/741,-(29/6)*(56/11339)*L^3*(C+2*M)]:
+nf:=[seq(Groebner:-NormalForm(d[j],Groebner:-Basis(d[1..j-1],ord),ord),j=1..7)]:
+idealOK:=check(evalb(expand~(nf-coeffsExpected)=[0$7]),"Wrong flux normal forms"):
+# Independent flux test in the ideal printed in reference [7].
+printedA:=[Q,B+L,3*D+4*A*L+2*K*L+15*N,
+   -3*D*K+2*C*L+4*L*M+12*A*N-9*K*N,-D*M+2*C*N-M*N,-L^2*(D+5*N)]:
+check(Groebner:-Basis(printedA,ord)=Groebner:-Basis(d[1..6],ord),"Section 3.1.1 sixth ideal in the density normalization"):
+check(expand(Groebner:-NormalForm(d[7],Groebner:-Basis(printedA,ord),ord)+29/6*56/11339*L^3*(C+2*M))=0,"Section 3.1.1 nonmembership by density"):
+printf("Section 3.1.1: the independent density test gives the same obstruction after scaling by 6/29.\n"):
+chartOK:=proc()
+    local scaled, finite, vertical, vrow, generators;
+    generators:=[11*nf[4]/2,81*nf[5]/14,741*nf[6]/20];
+    scaled:=subs({L=epsilon*L,N=epsilon*N},generators);
+    finite:=subs(L=1,scaled);
+    check(evalb(expand~([finite[1],finite[2]-3*N*finite[1],finite[3]]-
+       [epsilon*(C+2*M+(K+3*N)*(2*A+K)),epsilon*(2*A+K)*(M-3*N*(K+3*N)),epsilon^3*(2*A+K)])=[0$3]),"Finite chart");
+    vertical:=subs(N=1/3,scaled);
+    vrow:=[epsilon*((1+K*L)*(2*A+K)+L*(C+2*M)),epsilon*(L*M*(2*A+K)+C+2*M)];
+    check(evalb(expand~(vertical[1..2]-vrow)=[0,0]) and subs(L=0,1+K*L-M*L^2)=1,"Vertical chart");
+    printf("Seven ordered normal forms and both directional charts verified.\n");
+    true
+end proc():
+expected:=[6*Q/5,2*(B+L)/3,6*(2*L*(2*A+K)+3*(D+5*N))/91,
+    12*((2*A+K)*(K*L+3*N)+L*(C+2*M))/187,
+    4*(L*M*(2*A+K)+3*N*(C+2*M))/81,8*L^3*(2*A+K)/1235,-56*L^3*(C+2*M)/11339]:
+fluxCompare:=proc()
+    local j,n,ell,qq,rel;
+    for j to 7 do
+        check(expand(nf[j]-(4*j+1)*expected[j]/6)=0,"Unexpected flux-to-focus ratio")
+    od;
+    check(nf[7]<>0,"The seventh flux generator should survive");
+    qq:=normal(-6*11339*nf[7]/(29*56));
+    check(expand(subs(N=n*L,qq-11*L^2*nf[4]/2+741*(K+3*n)*nf[6]/20))=0,"First chart");
+    check(expand(subs(L=3*N*ell,qq-81*ell*L^2*nf[5]/14+741*M*ell*nf[6]/20))=0,"Second chart");
+    printf("Ratios of the ordered remainders: %a. Seventh quotient on both charts verified.\n",[seq((4*j+1)/6,j=1..7)]);
+    true
+end proc():
+
+# Group 3. Additional first-variation check
+
+# Section 3.1. The restricted first variation can also be tested by a regular coordinate
+# change and time rescaling. This auxiliary calculation is independent of the Laurent
+# calculation.
+
+conjugacyOK:=proc()
+    local restricted, unit0, p0, q0, p1, q1, shift, top, bottom, multiplier;
+    restricted:={M=3*N*(K+3*N),C=-6*N*(K+3*N)-(K+3*N)*(2*A+K)};
+    unit0:=subs(restricted,1+A*u^4+C*u^2*v^2+E*v^4);
+    p0:=v*unit0; q0:=subs(restricted,-u^5+K*u^3*v^2+M*u*v^4);
+    p1:=-u^3*v^2-(2*(2*A+K)+15*N)*u*v^4/3; q1:=u^2*v^3+N*v^5;
+    shift:=-u*v^2*(u^2+3*N*v^2)/(3*unit0);
+    top:=p1-diff(p0,v)*shift;
+    bottom:=q1+diff(shift,u)*p0+diff(shift,v)*q0-diff(q0,v)*shift;
+    multiplier:=normal(top/p0);
+    check(normal(p0*bottom-q0*top)=0 and normal(bottom-multiplier*q0)=0,"Infinitesimal conjugacy");
+    check(subs({u=0,v=0},denom(multiplier))<>0 and subs({u=0,v=0},denom(shift))<>0,"Singular change at the center");
+    check(expand(subs(u=-u,p0)-p0)=0 and expand(subs(u=-u,q0)+q0)=0
+          and expand(subs(u=-u,p1)+p1)=0 and expand(subs(u=-u,q1)-q1)=0,"Reflection");
+    printf("Both components of the infinitesimal orbital conjugacy verified, with regular coefficients.\n");
+    true
+end proc():
+
+# Group 4. The sixth-order focus slice
+
+# Section 3.1.2, equation (12). Check the transverse rank with the flux normalization, and
+# the five simple roots of the same scaled polynomial.
+
+sharpOK:=proc()
+    local path,controls,values,mat,i,j,w;
+    path:={K=1,C=-(2*A+1),B=-L,D=-2*(2*A+1)*L/3,Q=0,M=0,N=0};
+    controls:=[Q,B,D,C,M];
+    values:=factor~(subs(path,d[1..6]));
+    check(evalb(expand~(values-[0,0,0,0,0,20*(2*A+1)*L^3/741])=[0$6]),"Incorrect sixth flux generator");
+    mat:=Matrix(5,5,(i,j)->subs(path,diff(d[i],controls[j])));
+    check(normal(LinearAlgebra:-Determinant(mat)-4*(2*A+1)*L^2/297)=0,"Incorrect unfolding determinant");
+    check(expand(w^5-15*w^4+85*w^3-225*w^2+274*w-120-mul(w-j,j=1..5))=0,"Root polynomial");
+    printf("d6=20*(2*A+1)*L^3/741; determinant=4*(2*A+1)*L^2/297; five simple positive roots.\n");
+    true
+end proc():
+
+# Verification result
+
+# This is a finite cross-check. The proof using the focus ideal and the zero count is in
+# Section 3.1. The main worksheet is A01_QuinticFocusIdeal.mw.
+
+if evalb({finiteOK,fluxCompare,idealOK,chartOK,conjugacyOK,sharpOK}={true}) then
+    printf("PASS: Theorem 1.1(ii), independent density check through the seventh generator.\n")
+else
+    error "A verification step failed"
+end if;
+printf("PASS A02\n"):

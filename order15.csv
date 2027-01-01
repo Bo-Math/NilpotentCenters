@@ -1,0 +1,51 @@
+﻿Box,Appendix,Worksheet,Domain,Arithmetic,Quantity,Certified value,Result
+"I, II, III",D.2(ii) / D.3,G02,Full to reduced,Exact integers,Disjoint full boxes / coordinates verified,3 boxes / 24 coordinates,PASS
+I,D.2(ii),G02,Full box,2^(-512),Jacobian rank,14,PASS
+I,D.2(ii),G02,Full box,2^(-512),Midpoint correction eta,<= 9.678624587726E-63,PASS
+I,D.2(ii),G02,Full box,2^(-512),Derivative defect theta,<= 1.9698896298838E-41,PASS
+I,D.2(ii),G02,Full box,2^(-512),Face margin,>= 0.999999999999,PASS
+I,D.2(ii),G02,Full box,2^(-512),Enclosure of f15,"[-0.00167857929890824872, -0.00167857929890824871]",PASS
+I,D.3,G02,Reduced box,2^(-320),Jacobian rank,8,PASS
+I,D.3,G02,Reduced box,2^(-320),Midpoint correction eta,<= 4.214734633163E-24,PASS
+I,D.3,G02,Reduced box,2^(-320),Derivative defect theta,<= 2.794223473607930E-6,PASS
+I,D.3,G02,Reduced box,2^(-320),Face margin,>= 0.999955058430,PASS
+I,D.3,G02,Reduced box,2^(-320),Enclosure of f15,"[-0.00167857932181126042, -0.00167857927600523702]",PASS
+I,D.3,"G02, G03",Base projection,Both grids,Rows omitted (one-based),"[7, 11, 37, 47, 48, 50, 52]",PASS
+I,D.3,G01,Base midpoint,Modulo 1009,Determinant of minor,591,PASS
+I,D.3,G02,Base projection,2^(-320),Infinity norm of I - C_A A(B),<= 3.355735476349977E-5 < 3.356E-5,PASS
+I,D.3,G02,Base projection,2^(-320),Column rank throughout projection,46,PASS
+I,D.3,G03,Base projection,10^(-100),Infinity norm of I - C_A A(B),<= 3.5670170837019E-6 < 3.568E-6,PASS
+I,D.3,G03,Base projection,10^(-100),Column rank throughout projection,46,PASS
+II,D.2(ii),G02,Full box,2^(-512),Jacobian rank,14,PASS
+II,D.2(ii),G02,Full box,2^(-512),Midpoint correction eta,<= 9.679166306228E-63,PASS
+II,D.2(ii),G02,Full box,2^(-512),Derivative defect theta,<= 1.8671671846765E-41,PASS
+II,D.2(ii),G02,Full box,2^(-512),Face margin,>= 0.999999999999,PASS
+II,D.2(ii),G02,Full box,2^(-512),Enclosure of f15,"[-0.00066484176700805492, -0.00066484176700805491]",PASS
+II,D.3,G02,Reduced box,2^(-320),Jacobian rank,8,PASS
+II,D.3,G02,Reduced box,2^(-320),Midpoint correction eta,<= 4.782769332971E-24,PASS
+II,D.3,G02,Reduced box,2^(-320),Derivative defect theta,<= 2.352750759913E-9,PASS
+II,D.3,G02,Reduced box,2^(-320),Face margin,>= 0.999952169953,PASS
+II,D.3,G02,Reduced box,2^(-320),Enclosure of f15,"[-0.00066484176716802947, -0.00066484176684808035]",PASS
+II,D.3,"G02, G03",Base projection,Both grids,Rows omitted (one-based),"[3, 12, 29, 37, 47, 48, 52]",PASS
+II,D.3,G01,Base midpoint,Modulo 1009,Determinant of minor,193,PASS
+II,D.3,G02,Base projection,2^(-320),Infinity norm of I - C_A A(B),<= 4.36501453423E-9 < 4.366E-9,PASS
+II,D.3,G02,Base projection,2^(-320),Column rank throughout projection,46,PASS
+II,D.3,G03,Base projection,10^(-100),Infinity norm of I - C_A A(B),<= 1.2068390848E-9 < 1.207E-9,PASS
+II,D.3,G03,Base projection,10^(-100),Column rank throughout projection,46,PASS
+III,D.2(ii),G02,Full box,2^(-512),Jacobian rank,14,PASS
+III,D.2(ii),G02,Full box,2^(-512),Midpoint correction eta,<= 9.341024443661E-63,PASS
+III,D.2(ii),G02,Full box,2^(-512),Derivative defect theta,<= 2.52743433802866E-40,PASS
+III,D.2(ii),G02,Full box,2^(-512),Face margin,>= 0.999999999999,PASS
+III,D.2(ii),G02,Full box,2^(-512),Enclosure of f15,"[-0.00122548356019751248, -0.00122548356019751247]",PASS
+III,D.3,G02,Reduced box,2^(-320),Jacobian rank,8,PASS
+III,D.3,G02,Reduced box,2^(-320),Midpoint correction eta,<= 3.568459285239E-24,PASS
+III,D.3,G02,Reduced box,2^(-320),Derivative defect theta,<= 1.11569098100411E-7,PASS
+III,D.3,G02,Reduced box,2^(-320),Face margin,>= 0.999964203838,PASS
+III,D.3,G02,Reduced box,2^(-320),Enclosure of f15,"[-0.00122548356315430870, -0.00122548355724071625]",PASS
+III,D.3,"G02, G03",Base projection,Both grids,Rows omitted (one-based),"[3, 17, 37, 38, 43, 47, 48]",PASS
+III,D.3,G01,Base midpoint,Modulo 1009,Determinant of minor,146,PASS
+III,D.3,G02,Base projection,2^(-320),Infinity norm of I - C_A A(B),<= 2.6071586083843E-7 < 2.608E-7,PASS
+III,D.3,G02,Base projection,2^(-320),Column rank throughout projection,46,PASS
+III,D.3,G03,Base projection,10^(-100),Infinity norm of I - C_A A(B),<= 5.02113785464E-8 < 5.022E-8,PASS
+III,D.3,G03,Base projection,10^(-100),Column rank throughout projection,46,PASS
+Separate test,D.3,G02,Special base,Modulo 1009,Rank of 49 by 46 matrix,45,PASS

@@ -1,0 +1,1082 @@
+# D01. Radial cubic-septic family. Sharp cyclicity twelve
+
+# Theorem 1.2(ii), Section 3.4 and Appendix A. Run all inputs in order, starting with
+# restart. System (29) is the radial specialization of (26). Groups 1-7 verify the local
+# ideal calculations. Group 8 certifies a focus of order thirteen.
+# Group 9 checks the failure of generation at the origin before the weighted
+# substitution.
+# Group 10 checks the same obstruction independently by exact coefficient comparison.
+
+# The cubic coefficients are a,b,c,d,e,g. Write M = a + e, C = c - a^2 + a*M/2, j = r[1], h =
+# r[3] and z = g^2. On the chart M = 1, PrimCS[m] denotes the primitive
+# polynomial of Section 3.4. Group 4 restores the weights to obtain HatPrimCS[m].
+# Group 8 reconstructs all parameters at M = -1 from the shape basis.
+
+restart:
+completedCS:=0:
+
+# Group 1. Recurrence and the seven equations
+
+# Equation (27) and Appendix A.1. Compute the energy terms through degree 30 for (29). Check
+# the polynomial extension of the solution for r[5] after extracting g from the seventh
+# equation. Verify the annihilators of z, the Family II primitive and the examples of
+# Appendix A.1. Compare the graded basis with the one in the paper.
+
+if completedCS = 0 then
+# Exact verification, system (29), weighted chart M=1.
+# Coordinates j=r[1], h=r[3], z=g^2 and C=c-a^2+a/2.
+# All computations below use rational arithmetic.
+checkCS:=proc(flag,msg)
+    if not evalb(flag) then error "failed verification: %1",msg fi
+end proc:
+zeroCS:=proc(f,msg)
+    if normal(f)<>0 then error "failed identity: %1",msg fi
+end proc:
+focusCS:=proc(ap,bq,rr,top)
+local n,H,T,i,j,w,s,vals;
+    H:=table(): H[2]:=[0,0,2]: vals:=[]:
+    for n from 4 by 2 to 2*top+4 do
+        T:=Array(0..n,fill=0):
+        s:=n-2:
+        for i from 0 to s do
+            w:=H[s][i+1]:
+            if w=0 then next fi:
+            for j from 0 to 3 do
+                if i<s then T[i+j]:=T[i+j]+(s-i)*w*ap[j+1] fi:
+                if i>0 then T[i+j-1]:=T[i+j-1]+i*w*bq[j+1] fi:
+            od:
+        od:
+        s:=n-6:
+        if s>=2 then
+            for i from 0 to s do
+                w:=H[s][i+1]:
+                if w=0 then next fi:
+                for j from 0 to 6 do
+                    T[i+j]:=T[i+j]+s*w*rr[j+1]
+                od:
+            od:
+        fi:
+        if n>=6 then vals:=[op(vals),expand(T[0])] fi:
+        if n<2*top+4 then
+            H[n]:=[seq(expand(-T[i+1]/(n-i)),i=0..n-1),0]
+        fi:
+    od:
+    return vals
+end proc:
+rawCS:=[seq(r[i],i=0..6)]:
+earlyCS:=focusCS([0,a,b,c],[-1,d,1-a,g],rawCS,2):
+zeroCS(earlyCS[1]-4*d/3,"first pivot"):
+zeroCS(subs(d=0,earlyCS[2])-4*(b+3*g)/5,"second pivot"):
+apCS:=[0,a,-3*g,c]: bqCS:=[-1,0,1-a,g]:
+solCS:={r[1]=j,r[3]=h}:
+for tr in [[3,0,32/7],[4,2,32/45],[5,4,32/77],[6,6,32/39],[7,5,32*g/33]] do
+    n:=tr[1]: varCS:=r[tr[2]]:
+    pCS:=focusCS(apCS,bqCS,subs(solCS,rawCS),n)[n]:
+    zeroCS(diff(pCS,varCS)-tr[3],["pivot",n]):
+    ansCS:=normal(-subs(varCS=0,pCS)/tr[3]):
+    checkCS(not has(denom(ansCS),g),"cancellation at the seventh pivot"):
+    solCS:=solCS union {varCS=ansCS}:
+od:
+rrCS:=subs(c=C+a^2-a/2,subs(solCS,rawCS)):
+ffCS:=focusCS(subs(c=C+a^2-a/2,apCS),bqCS,rrCS,13):
+checkCS(ffCS[1..7]=[0$7],"seven cancellations"):
+for n from 8 to 13 do
+    pCS:=expand(ffCS[n]/g):
+    checkCS(type(pCS,polynom(anything,g)),"division by g"):
+    zeroCS(subs(g=-g,pCS)-pCS,"even quotient"):
+    PrimCS[n]:=primpart(expand(subs(g=sqrt(z),pCS))):
+od:
+ordCS:=plex(h,j,C,a,z):
+IBCS:=[seq(PrimCS[n],n=8..13)]:
+gbCS:=Groebner:-Basis(IBCS,ordCS):
+nfCS:=proc(p) local terms,mons,id;
+    if expand(p)=0 then return 0 fi:
+    terms:=[coeffs(expand(p),[u,v],'mons')]: mons:=[mons]:
+    add(Groebner:-NormalForm(terms[id],gbCS,ordCS)*mons[id],
+        id=1..nops(terms))
+end proc:
+pcCS:=(4*a-1)*(4*a-3)^2*(12*a-5):
+for pCS in [z,j,h,C+a^2-a/2,pcCS] do
+    zeroCS(Groebner:-NormalForm(z*pCS,gbCS,ordCS),"annihilator of z")
+od:
+# Family II of (30). Verify both derivatives of the first integral.
+# F = H/D + J(v), J'(v) = v/D^2, J(0) = 0.
+centerIICS:=proc()
+local tau,H,D,P3,Q3,R,P,Q,Fu,Fv;
+    H:=(u^4+2*a*u^2*v^2-4*g*u*v^3+c*v^4)/4:
+    P3:=a*u^2*v-3*g*u*v^2+c*v^3:
+    Q3:=-u^3-a*u*v^2+g*v^3:
+    R:=-tau*v^3*Q3:
+    D:=1-tau*v^4:
+    P:=v+P3+u*R: Q:=Q3+v*R:
+    zeroCS(diff(H,v)-P3,"Hamiltonian first component"):
+    zeroCS(diff(H,u)+Q3,"Hamiltonian second component"):
+    checkCS(subs(v=0,D)=1,"unit at the origin"):
+    Fu:=diff(H/D,u): Fv:=diff(H/D,v)+v/D^2:
+    zeroCS(D^2*Fu+Q,"primitive, u derivative"):
+    zeroCS(D^2*Fv-P,"primitive, v derivative"):
+    zeroCS(P*Fu+Q*Fv,"Family II first integral"):
+    zeroCS(diff(P/D^2,u)+diff(Q/D^2,v),"closed form"):
+    printf("Family II: Hamiltonian cubic part and both derivatives of the primitive verified.\n")
+end proc:
+centerIICS():
+# The auxiliary examples in Appendix A.1.
+examplesCS:=proc()
+local F,rr0,j0,G,G10;
+    F:=focusCS([0,0,-3,0],[-1,0,0,1],[0,1,0,0,-3,0,0],8):
+    checkCS(F=[0$7,-448/221],"sharp test on g*M=0"):
+    rr0:=[-1/4,j0,19/16,19057/2304+60443*j0/540,
+          -3*j0-21/64,26879/16128+10759*j0/540,-11801/1152-30199*j0/270]:
+    F:=focusCS([0,1,-3,0],[-1,0,0,1],rr0,10):
+    checkCS(F[1..8]=[0$8],"open-set example"):
+    G:=448*j0^2+6720*j0+1787:
+    G10:=165431296*j0^2-2198257260*j0-227944503:
+    zeroCS(F[9]-32/3135/448*G,"quadratic ninth equation"):
+    checkCS(type(normal(F[10]/G10),rational) and F[10]<>0,"tenth equation"):
+    checkCS(discrim(G,j0)>0 and degree(G mod 101,j0)=2 and
+            degree(G10 mod 101,j0)=2 and (Gcd(G,G10) mod 101)=1,"two real roots of order ten"):
+    printf("Sharp eighth-order and two order-ten examples verified.\n")
+end proc:
+examplesCS():
+# Cross-check the basis in the graded order used in Appendix A.1.
+gradedCS:=proc()
+local ordG,GB,lm,n;
+    ordG:=tdeg(h,j,z,C,a):
+    GB:=Groebner:-Basis([seq(PrimCS[n],n=8..13)],ordG):
+    lm:={seq(Groebner:-LeadingMonomial(GB[n],ordG),n=1..nops(GB))}:
+    checkCS(nops(GB)=14 and lm={C*j,z^2,j*z,h*z,h*j,h^2,a^2*z,a^2*h,
+              C*a*z,a*j^2,C^3,C^2*z,C^2*h,j^3},"leading monomials"):
+    checkCS(member(z^2,GB),"explicit basis element Z^2"):
+    checkCS([seq(nops(expand(PrimCS[n])),n=8..13)]=[15,26,44,68,100,141],
+            "support sizes"):
+    checkCS([seq(degree(PrimCS[n]),n=8..13)]=[2,3,4,5,6,7],"total degrees"):
+    printf("The 14 leading monomials and all six primitive supports agree with Appendix A.1.\n")
+end proc:
+gradedCS():
+printf("PASS 1. Seven pivots and the annihilator relations for z.\n"):
+completedCS:=1:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 2. First vertical correction
+
+# Appendix A.2. Determine the numerator N degree by degree with the boundary condition N(0,v)
+# = 0. Check divisibility by u v and the full residual z E.
+
+if completedCS = 1 then
+# Seek a vertical change v -> v + g*kappa tangent to the identity.
+# X=(AA,VV) and X0 is its value at g=0. Solve for N=AA0*kappa
+# to order zero in z, modulo the six-generator ideal.
+RRCS:=expand(add(rrCS[i+1]*u^(6-i)*v^i,i=0..6)):
+AA:=expand(v+a*u^2*v-3*g*u*v^2+(C+a^2-a/2)*v^3+u*RRCS):
+VV:=expand(-u^3+(1-a)*u*v^2+g*v^3+v*RRCS):
+AA0:=subs(g=0,AA): VV0:=subs(g=0,VV):
+LCS:=proc(P,Q,N) local dummy;
+    P*diff(N,u)+Q*diff(N,v)-(diff(P,u)+diff(Q,v))*N
+end proc:
+# Solve by degree. Every right hand side is odd in u after integration
+# and has zero integration constant, so a change fixes the transversal u=0.
+linCS:=expand(AA0*coeff(VV,g,1)-VV0*coeff(AA,g,1)):
+NCS:=0:
+gb0:=Groebner:-Basis([op(IBCS),z],tdeg(h,j,z,C,a)):
+red0:=proc(p) local terms,mons,id;
+    if expand(p)=0 then return 0 fi:
+    terms:=[coeffs(expand(p),[u,v],'mons')]: mons:=[mons]:
+    add(Groebner:-NormalForm(terms[id],gb0,tdeg(h,j,z,C,a))*mons[id],
+        id=1..nops(terms))
+end proc:
+for n from 4 by 2 to 10 do
+    err:=expand(linCS-LCS(AA0,VV0,NCS)):
+    dn:=coeff(expand(subs({u=t*u,v=t*v},err)),t,n):
+    dn:=red0(dn):
+    checkCS(type(expand(dn/v),polynom(anything,v)),"homogeneous primitive"):
+    NCS:=expand(NCS+int(expand(dn/v),u)):
+od:
+err:=expand(linCS-LCS(AA0,VV0,NCS)):
+zeroCS(red0(err),"zeroth order equation modulo z"):
+ezCS:=nfCS(err):
+checkCS(type(expand(ezCS/z),polynom(rational,[u,v,a])),"residual z multiple"):
+checkCS(ldegree(NCS,u)>=1 and ldegree(NCS,v)>=1,"N is divisible by uv"):
+checkCS(ldegree(AA0,v)=1 and subs({u=0,v=0},expand(AA0/v))=1,"AA0/v is a unit"):
+printf("PASS 2. First vertical correction and residual z*E.\n"):
+printf("N = %a\n",NCS):
+completedCS:=2:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 3. Cubic term of the determinant
+
+# Appendix A.2. Compute the third-order contribution and solve for T. Check termination,
+# regularity, parity and the entire residual modulo p(a), including the repeated factor.
+
+if completedCS = 2 then
+# Third order in g. Since z kills j,h,c and p(a), use simplified coefficients.
+annCS:={j=0,h=0,C=-a^2+a/2}:
+WCS:=1+a*u^2:
+Az:=v*WCS: Vz:=-u^3+(1-a)*u*v^2:
+zeroCS(nfCS(z*(AA0-Az)),"z times first component"):
+zeroCS(nfCS(z*(VV0-Vz)),"z times second component"):
+AAz:=Az+add(g^i*subs(annCS,coeff(AA,g,i)),i=1..3):
+VVz:=Vz+add(g^i*subs(annCS,coeff(VV,g,i)),i=1..3):
+zeroCS(nfCS(z*subs(g=0,RRCS)),"z kills the reversible sextic"):
+for n from 1 to 3 do
+    zeroCS(nfCS(z*coeff(AA-AAz,g,n)),"simplified first component"):
+    zeroCS(nfCS(z*coeff(VV-VVz,g,n)),"simplified second component"):
+od:
+fplus:=expand(subs(v=v+g*k,AAz)):
+qplus:=expand(subs(v=v+g*k,VVz)):
+Fp:=expand(fplus*(1+g*kv)): Qp:=expand(qplus-g*ku*fplus):
+det3:=coeff(expand(Qp*subs(g=-g,Fp)-Fp*subs(g=-g,Qp)),g,3)/2:
+ks:=normal(subs(annCS,NCS)/Az):
+rhsCS:=normal(subs({k=ks,ku=diff(ks,u),kv=diff(ks,v)},det3)+ezCS/z):
+checkCS(not has(denom(rhsCS),v) and degree(numer(rhsCS),v)<=18,
+        "degree of the third order equation"):
+checkCS(type(normal(WCS^2*rhsCS),polynom(rational,[u,v,a])),"denominator of F"):
+zeroCS(subs(v=-v,rhsCS)-rhsCS,"parity of the third order residual"):
+prevCS:=0: TCS:=0:
+for n from 0 by 2 to 18 do
+    rn:=coeff(numer(rhsCS),v,n)/denom(rhsCS):
+    eqnCS:=normal((WCS*diff(prevCS,u)+((1-a)*(n-1)-2)*u*prevCS-rn)
+                  /((n+1)*u^3)):
+    prevCS:=normal(rem(numer(eqnCS),pcCS,a)/denom(eqnCS)):
+    if n>=14 then zeroCS(prevCS,"termination of the odd correction") fi:
+    if prevCS<>0 then
+        checkCS(ldegree(numer(prevCS),u)>=1,"T vanishes at u=0"):
+        checkCS(ldegree(numer(prevCS),u)+n+1>=4,"near identity"):
+        checkCS(type(normal(denom(prevCS)/WCS^2),rational),
+                "only a polynomial unit remains in the denominator")
+    fi:
+    TCS:=TCS+prevCS*v^(n+1):
+od:
+TCS:=normal(TCS):
+checkCS(degree(numer(TCS),v)=13,"last v power"):
+zeroCS(rem(numer(normal(LCS(Az,Vz,TCS)-rhsCS)),pcCS,a),
+       "entire third order determinant"):
+zeroCS(subs({u=-u,v=-v},TCS)-TCS,"odd vertical change"):
+zeroCS(subs({u=-u,v=-v},NCS)-NCS,"odd vertical change at first order"):
+printf("PASS 3. Odd correction through v^13, complete residual zero modulo p(a).\n"):
+printf("Use kappa = N/AA0 + z*T/Az. Both quotients are formal power series.\n"):
+completedCS:=3:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 4. Homogeneity and saturation
+
+# Equation (31) and Appendix A.2. Recompute the original focus quantities on the homogeneous
+# graph. For every listed saturation use an elimination variable and check each basis element
+# after multiplication by the required power. The tests retain the full ideals, including
+# their nilpotent elements.
+
+if completedCS = 3 then
+# Restore M as an independent variable by weighted homogeneity.
+apFull:=[0,a,-3*g,C+a^2-a*M/2]:
+bqFull:=[-1,0,M-a,g]:
+rrFull:=[seq(normal(bScale^(5+i)*subs({a=a/bScale^2,
+    g=g/bScale^3,C=C/bScale^4,j=j/bScale^6,h=h/bScale^8},rrCS[i+1])),i=0..6)]:
+rrFull:=map(e->expand(subs(bScale=sqrt(M),expand(e))),rrFull):
+for pCS in rrFull do
+    checkCS(type(pCS,polynom(rational,[a,C,g,M,j,h])),"polynomial field")
+od:
+allF:=focusCS(apFull,bqFull,rrFull,13):
+checkCS(allF[1..7]=[0$7],"homogeneous pivot graph"):
+for n from 8 to 13 do
+    HatPrimCS[n]:=expand(normal(M^(n-2)*
+      subs({a=a/M,z=z/M^3,C=C/M^2,j=j/M^3,h=h/M^4},PrimCS[n]))):
+    checkCS(type(HatPrimCS[n],polynom(rational,[a,C,z,M,j,h])),"weighted extension"):
+    checkCS(HatPrimCS[n]<>0 and allF[n]<>0 and type(normal(allF[n]/g/subs(z=g^2,HatPrimCS[n])),rational),"scaled quotient"):
+od:
+# Weighted lifting for (31). The local representation for a higher m
+# gains a factor delta^(2*(m-i)) for the i-th generator.
+liftCS:={a=dsCS^2*a,M=dsCS^2*M,C=dsCS^4*C,j=dsCS^6*j,h=dsCS^8*h,z=dsCS^6*z}:
+for n from 8 to 13 do
+    zeroCS(expand(subs(liftCS,HatPrimCS[n])-dsCS^(2*n-4)*HatPrimCS[n]),"weighted lift of G"):
+od:
+Iraw:=[seq(HatPrimCS[n],n=8..13)]:
+checkCS(subs(M=0,HatPrimCS[8])<>0 and type(normal(subs(M=0,HatPrimCS[8])/(j*z)),rational),"first generator"):
+Icolon:=[HatPrimCS[8]]:
+for n from 9 to 13 do
+    mult:=normal(subs(M=0,HatPrimCS[n]/HatPrimCS[8])):
+    checkCS(type(mult,polynom(rational,[a,C,z,j,h])),"polynomial multiple"):
+    residueCS:=normal((HatPrimCS[n]-mult*HatPrimCS[8])/M):
+    checkCS(type(residueCS,polynom(rational,[a,C,z,M,j,h])),"quotient by M"):
+    Icolon:=[op(Icolon),residueCS]
+od:
+# The displayed identities give M*J0 subset I subset J0 in the homogeneous ring.
+for n from 9 to 13 do
+    mult:=normal(subs(M=0,HatPrimCS[n]/HatPrimCS[8])):
+    zeroCS(HatPrimCS[n]-M*Icolon[n-7]-mult*Icolon[1],"colon representation"):
+od:
+checkCS(Icolon[1]=Iraw[1],"common first generator"):
+printf("A.2: six weighted lifts and both ideal inclusions verified.\n"):
+# For each slice certify b^e*(K:b^infinity) subset K by elimination.
+ordAll:=tdeg(h,j,z,C,a,M):
+splitTest:=proc(polys,beta,expon,order0)
+local Bfirst,Bsat,p,tmp,aux,count;
+    Bfirst:=Groebner:-Basis(polys,order0):
+    Bsat:=select(w->not has(w,aux),
+       Groebner:-Basis([op(Bfirst),aux*beta-1],prod(plex(aux),order0))):
+    for p in Bsat do
+        zeroCS(Groebner:-NormalForm(expand(p*beta^expon),Bfirst,order0),
+            ["saturation",beta,expon])
+    od:
+    printf("factor %a, exponent %d, basis sizes %d and %d.\n",
+            beta,expon,nops(Bfirst),nops(Bsat)):
+    return Groebner:-Basis([op(Bfirst),beta^expon],order0)
+end proc:
+for v0 in [j,h,C,z,a] do
+    printf("Slice %a = 1. ",v0):
+    if v0=j or v0=h then
+        checkCS(Groebner:-Basis([op(Icolon),v0-1],ordAll)=[1],"unit ideal"):
+        printf("The M-colon ideal is the unit ideal.\n")
+    else
+        tmp0:=splitTest([op(Icolon),v0-1],M,4,ordAll)
+    fi
+od:
+sliceC:=splitTest([op(Iraw),C-1,M^5],z,1,ordAll):
+sliceA:=Groebner:-Basis(subs(a=1,[op(Iraw),M^5]),tdeg(h,j,z,C,M)):
+for task0 in [[C,4],[h,2],[j,3],[z,3]] do
+    sliceA:=splitTest(sliceA,task0[1],task0[2],tdeg(h,j,z,C,M))
+od:
+printf("PASS 4. Homogeneous graph and all saturation certificates.\n"):
+completedCS:=4:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 5. Unit inverse integrating factor on z = 1
+
+# Appendix A.2, z = 1. Take g = 1 and s = h + 5*M/2. Reconstruct the 1135 x 666 coefficient
+# system, compute both ranks by exact elimination and set the 31 free entries to zero. Verify
+# the full residual through degree 16. A separate direct substitution checks explicit
+# correction polynomials in the same quotient.
+
+if completedCS = 4 then
+# The slice z=1. The residual is checked in the complete ideal, including M^5.
+# Homogeneity and reflection permit the representative g=1. Put s=h+5*M/2.
+ozCS:=plex(j,s,M,C,a):
+ZBasisCS:=Groebner:-Basis(subs({z=1,h=s-5*M/2},[op(Iraw),M^5]),ozCS):
+reduceZCS:=proc(e) local cc,mm,id;
+    if expand(e)=0 then return 0 fi:
+    cc:=[coeffs(expand(e),[u,v],'mm')]:mm:=[mm]:
+    expand(add(Groebner:-NormalForm(cc[id],ZBasisCS,ozCS)*mm[id],
+               id=1..nops(cc)))
+end proc:
+for polyZ in [M^4,M*s^2,M^3*(4*a^3+27)*(28*a^3+729)] do
+    zeroCS(reduceZCS(polyZ),"relations in the z chart")
+od:
+RZCS:=expand(subs({g=1,h=s-5*M/2},add(rrFull[i+1]*u^(6-i)*v^i,i=0..6))):
+AZCS:=v+a*u^2*v-3*u*v^2+(C+a^2-a*M/2)*v^3+u*RZCS:
+VZCS:=-u^3+(M-a)*u*v^2+v^3+v*RZCS:
+zeroCS(diff(AZCS,u)+diff(VZCS,v)-2*M*u*v-8*RZCS,"divergence"):
+# Witness obtained by coefficient matching in u and v. The correction spaces
+# have factors M, M^2, M*s and M^3, respectively.
+T1z:=u^2-1/2*a*u^4+2*u^3*v-a^2*u^2*v^2-C*u^2*v^2-4*v^4-1/2*v^4*a^3-1/2*v^4*C*a:
+# Reconstruct the coefficient system A*x = b over Q, independently of
+# the explicit witness below.  Column i is the normal form of L applied to
+# the i-th basis monomial with its M^2, M*s or M^3 multiplier.  The right
+# side is minus the normal form of L applied to the fixed part of V.
+# A row is identified by its monomial in u,v,j,s,M,C,a.
+buildZCS := proc()
+local blocks,blk,degUV,iu,pa,ia,ic,mon,bas,baseV,rows,keys,xx,pp,
+      co,mm,ii,kk,idx,eqn,vars,lead,piv,rnk,sol,calc,remn,tot;
+    blocks := [[M^2,8,[seq(seq(a^ia*C^ic,ia=0..6-2*ic),ic=0..3)]],
+               [M*s,8,[1,a,a^2]],[M^3,10,[seq(a^ia,ia=0..5)]]]:
+    bas := table(): tot:=0:
+    for blk in blocks do
+        for degUV from 2 by 2 to blk[2] do
+            for iu from 0 to degUV do
+                for pa in blk[3] do
+                    tot:=tot+1:
+                    bas[tot]:=blk[1]*u^iu*v^(degUV-iu)*pa:
+                od:
+            od:
+        od:
+    od:
+    checkCS(tot=666,"number of columns"):
+    baseV:=(1-(s-5*M/2)*v^4)^2+M*T1z:
+    bas[0]:=baseV: xx[0]:=1: rows:=table(sparse):
+    for ii from 0 to tot do
+        pp:=reduceZCS(LCS(AZCS,VZCS,bas[ii])):
+        if pp=0 then next fi:
+        co:=[coeffs(pp,[u,v,j,s,M,C,a],'mm')]: mm:=[mm]:
+        for kk to nops(co) do
+            mon:=mm[kk]:
+            rows[mon]:=rows[mon]+co[kk]*xx[ii]:
+        od:
+    od:
+    keys:=sort([indices(rows,'nolist')],key=(yCS->degree(yCS,u)*64^6+degree(yCS,v)*64^5+degree(yCS,j)*64^4+degree(yCS,s)*64^3+degree(yCS,M)*64^2+degree(yCS,C)*64+degree(yCS,a))):
+    checkCS(nops(keys)=1135,"number of nonzero coefficient rows"):
+    # Exact sparse Gaussian elimination. A nonzero constant after reduction
+    # would increase the augmented rank and would stop the calculation.
+    piv:=table(): rnk:=0:
+    for mon in keys do
+        eqn:=expand(rows[mon]):
+        while eqn<>0 do
+            vars:=indets(eqn,indexed):
+            checkCS(nops(vars)>0,"inconsistent augmented row"):
+            idx:=min(seq(op(1,lead),lead in vars)):
+            if assigned(piv[idx]) then
+                eqn:=expand(subs(xx[idx]=piv[idx],eqn)):
+            else
+                piv[idx]:=expand(xx[idx]-eqn/coeff(eqn,xx[idx])):
+                rnk:=rnk+1:
+                break:
+            fi:
+        od:
+    od:
+    checkCS(rnk=635 and tot-rnk=31,"rank and nullity"):
+    # Back substitution with all free entries zero.
+    sol:=table():
+    for ii from tot by -1 to 1 do
+        if assigned(piv[ii]) then
+            sol[ii]:=eval(piv[ii],[seq(lead=sol[op(1,lead)],lead in indets(piv[ii],indexed))]):
+            checkCS(type(sol[ii],rational),"exact solution"):
+        else
+            sol[ii]:=0:
+        fi:
+    od:
+    calc:=expand(baseV+add(sol[ii]*bas[ii],ii=1..tot)):
+    remn:=expand(LCS(AZCS,VZCS,calc)):
+    checkCS(degree(calc,{u,v})=10 and subs({u=0,v=0},calc)=1,"reconstructed unit"):
+    checkCS(degree(remn,{u,v})<=16,"residual degree bound"):
+    zeroCS(reduceZCS(remn),"all residual coefficients in the z=1 quotient"):
+    printf("System %d x %d. rank(A) = rank([A|b]) = %d, nullity = %d. Residual zero through degree 16.\n",
+            nops(keys),tot,rnk,tot-rnk):
+    return calc
+end proc:
+constructedVCS:=buildZCS():
+# A second check uses explicit polynomials, without referring to the solve above.
+T2z:=-1/3*a*u^6+1/16*a^2*u^8+v^2*u^6+v^5*u^3+3/2*v*u^5+1/6*v^6*C^2+1/16*v^8*a^6+1/16*v^8*C^3
+    -1/4*v^8*a^3+1/16*C*u^8-1/12*v^6*a^4+1/2*u^4-6*v^8+1/2*v^2*u^6*C*a+v^4*u^4*C*a^2-3/2*v^5*u^3*C*a
+    +3/4*v^6*u^2*C*a^3+1/2*v^6*u^2*C^2*a-1/2*u*v^7*C*a^2+1/2*a*u^2*v^2-3/4*a^2*u^4*v^2+1/3*a*u^3*v^3
+    +1/2*v^5*u*a^2-v^3*u^5*a^2-1/4*a*u^4*v^4-1/2*a^2*u^2*v^6-1/2*v^5*u^3*a^3-1/2*v^4*u^2*a^3
+    +3/8*v^4*u^4*a^4-1/2*v*u^7*a+1/4*v^6*u^2*a^5-1/2*v^5*u*C+1/12*v^6*C*a^2+1/4*v^2*u^6*a^3
+    -3/2*v^3*u^5*C+3/8*v^4*u^4*C^2+1/2*v^6*u^2*C-1/2*u*v^7*C^2+3/16*v^8*C*a^4+3/16*v^8*C^2*a^2
+    -1/4*v^8*C*a-1/2*C*u^4*v^2:
+Tsz:=-4538/189*v^2-2269/189*u^4-4538/189*a*u^2*v^2+9076/189*u*v^3+1/63*a*u^6-2269/567*a^2*u^4*v^2
+    -2/21*a*u^3*v^3+4457/84*v^4*u^2+9130/567*v^5*u*a^2-2287/252*v^6*a-82/81*a^2*u^8+82/3*v^2*u^6
+    +656/81*v^3*u^5*a^2+419/18*a*u^4*v^4-334/3*v^5*u^3-2077/81*a^2*u^2*v^6
+    +164/9*u*v^7*a:
+T3z:=48169/700*u^3*v^3-726699/44800*v^8*u^2-190269/700*v^5*u^5+987/20*v^2*u^8-590441/2100*v^4*u^4
+    +18327/350*v*u^7+162817/4200*u*v^7-359869/2916000*v^10*a^4-475963/224000*v^10*a
+    -3734743/226800*u^8*a-285089/492075*u^8*a^4-2220613/6123600*v^6*a^3-383971/4428675*u^4*a^5
+    -1324307/765450*u^4*a^2-767942/4428675*v^2*a^5-1324307/382725*v^2*a^2-530027/378000*u^10*a^2
+    -45146/820125*u^10*a^5+254776/382725*u^6*a^3+54853/1800*u^2*v^2-177971/8400*v^6+20971/1200*u^6
+    +2554586/1148175*u^2*v^2*a^3+969047/56700*v^3*u^7*a^2-8/6075*v*u^9*a^4+12212/18225*v^3*u^7*a^5
+    -211/1050*v*u^9*a+36304/18225*v*u^7*a^3+1012624/382725*u^3*v^3*a^3+38792/14175*v^9*u*a^2
+    +51133/656100*v^9*u*a^5-201179/194400*v^8*u^2*a^3+66467/1050*v^7*u^3*a+169487/72900*v^7*u^3*a^4
+    -267277/24300*v^5*u^5*a^3-601693/8100*v^6*u^4*a^2-1238629/437400*v^6*u^4*a^5+24139/525*v^4*u^6*a
+    +273841/145800*v^4*u^6*a^4+38383/19440*v^2*u^8*a^3-21438217/226800*v^6*u^2*a
+    -9416503/3936600*v^6*u^2*a^4-10486831/874800*v^4*u^4*a^3-616442/14175*v^5*u^3*a^2
+    -932056/492075*v^5*u^3*a^5-104047/6300*v^2*u^6*a^2-282041/492075*v^2*u^6*a^5
+    +20819383/113400*v^3*u^5*a+3261568/492075*v^3*u^5*a^4+270743/437400*u*v^7*a^3
+    +1519199/28350*v^5*u*a+4381112/3444525*v^5*u*a^4+1535884/4428675*u*v^3*a^5
+    +2648614/382725*u*v^3*a^2-2922271/226800*v^2*u^4*a-1074056/3444525*v^2*u^4*a^4
+    +1880951/75600*v^4*u^2*a^2+521069/492075*v^4*u^2*a^5:
+
+BzCS:=expand((1-(s-5*M/2)*v^4)^2+M*T1z+M^2*T2z+M*s*Tsz+M^3*T3z):
+checkCS(degree(BzCS,{u,v})=10 and subs({u=0,v=0},BzCS)=1,
+        "unit inverse integrating factor of degree ten"):
+zeroCS(reduceZCS(LCS(AZCS,VZCS,BzCS)),"full residual in the z=1 quotient"):
+printf("PASS 5. Degree-ten unit inverse integrating factor on z=1.\n"):
+completedCS:=5:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+# Group 6. Vertical changes with g squared zero
+
+# Appendix A.2. Verify N on M = z = 0 and on the C = 1 quotient with M^5 = z = 0. The
+# coefficient of g must be retained in both cases.
+
+if completedCS = 5 then
+# Residual cases g^2=z=0. In both quotients it suffices to solve
+# L(N) = A0*Q1 - Q0*A1. This is the first vertical recursion of Group 2.
+Rfull:=expand(add(rrFull[i+1]*u^(6-i)*v^i,i=0..6)):
+Pfull:=expand(v+a*u^2*v-3*g*u*v^2+(C+a^2-a*M/2)*v^3+u*Rfull):
+Qfull:=expand(-u^3+(M-a)*u*v^2+g*v^3+v*Rfull):
+nfP:=proc(p,gb,ord) local xs,ms,k;
+    if expand(p)=0 then return 0 fi:
+    xs:=[coeffs(expand(p),[u,v],'ms')]: ms:=[ms]:
+    expand(add(Groebner:-NormalForm(xs[k],gb,ord)*ms[k],k=1..nops(xs)))
+end proc:
+for zs in [[M,z],sliceC] do
+    Abar:=subs(g=0,Pfull): Vbar:=subs(g=0,Qfull):
+    Kbar:=expand(Abar*coeff(Qfull,g,1)-Vbar*coeff(Pfull,g,1)):
+    Nbar:=0:
+    for n from 4 by 2 to 10 do
+        err:=expand(Kbar-LCS(Abar,Vbar,Nbar)):
+        dn:=coeff(expand(subs({u=t*u,v=t*v},err)),t,n):
+        dn:=nfP(dn,zs,ordAll):
+        checkCS(type(expand(dn/v),polynom(anything,v)),"homogeneous division"):
+        Nbar:=expand(Nbar+int(expand(dn/v),u))
+    od:
+    zeroCS(nfP(Kbar-LCS(Abar,Vbar,Nbar),zs,ordAll),"full residual for z=0"):
+    checkCS(ldegree(Nbar,u)>=1 and ldegree(Nbar,v)>=1,"vertical normalization"):
+    checkCS(ldegree(Abar,v)=1 and subs({u=0,v=0},expand(Abar/v))=1,"regular unit"):
+    printf("The vertical numerator has degree %d. Full residual is zero.\n",
+            degree(Nbar,{u,v}))
+od:
+printf("PASS 6. The two quotients with z=0.\n"):
+completedCS:=6:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 7. The last quotient on a = 1
+
+# Appendix A.2. Construct a degree-36 polynomial by the pair recursion with s = u^2 + v^2 and
+# q = v^2. Check the full residual again in u,v by adjoining g^2 - z. No division by a
+# nilpotent parameter is used.
+
+if completedCS = 6 then
+# Final nilpotent slice a=1, C^4=h^2=j^3=z^3=M^5=0 together
+# with the six residual equations. An inverse integrating factor is
+# computed as E(s,q) + uv*H(s,q), with s=u^2+v^2, q=v^2 and ps=u^2.
+# The list [E,H] is a pair representation, not a series truncation.
+K:=sliceA: ord:=tdeg(h,j,z,C,M):
+rr:=rrFull:
+
+ps:=s-q:
+R0:=expand(subs(a=1,add(rr[i+1]*ps^((6-i)/2)*q^(i/2),i in [0,2,4,6]))):
+R1:=expand(subs(a=1,add(rr[i+1]*ps^((5-i)/2)*q^((i-1)/2),i in [1,3,5]))):
+AA:=2*g*(q^2-3*ps*q)+2*s*R0: AB:=(2*C+M)*q+2*s*R1:
+BA:=2*g*q^2+2*q*R0: BB:=2*M*q+2*q*R1:
+CA:=(C-M/2)*q^2+M*ps*q+2*ps*q*R1: CB:=-2*g*q+2*R0:
+D0:=8*R0: D1:=2*M+8*R1:
+reduceACS:=proc(e) local cc,mm,k,s1,s2,b,f;
+ f:=expand(e): if f=0 then return 0 fi:
+ cc:=[coeffs(f,[s,q,g],'mm')]:mm:=[mm]:
+ s1:=0:s2:=0:
+ for k to nops(cc) do
+   b:=degree(mm[k],g):
+   if b>=6 then next fi:
+   if type(b,even) then s1:=s1+mm[k]/g^b*z^iquo(b,2)*cc[k]
+   else s2:=s2+mm[k]/g^b*z^iquo(b,2)*cc[k] fi:
+ od:
+ return nfACS(s1)+g*nfACS(s2)
+end proc:
+nfACS:=proc(e) local cc,mm,k,f:
+ f:=expand(e):if f=0 then return 0 fi:
+ cc:=[coeffs(f,[s,q],'mm')]:mm:=[mm]:
+ return expand(add(Groebner:-NormalForm(cc[k],K,ord)*mm[k],k=1..nops(cc)))
+end proc:
+# The right hand side is (div X)*Y - (X-X0)Y in pair representation.
+trhs:=proc(Y) local U,V,fs,fq,gs,gq;
+  U:=Y[1]:V:=Y[2]:fs:=diff(U,s):fq:=diff(U,q):gs:=diff(V,s):gq:=diff(V,q):
+  return [reduceACS(D0*U+ps*q*D1*V-AA*fs-BA*fq-CA*V-ps*q*(AB*gs+BB*gq)),
+          reduceACS(D1*U+D0*V-AB*fs-BB*fq-CB*V-AA*gs-BA*gq)]
+end proc:
+# The reference derivative along X0 on pairs.
+lx:=proc(Y) local U,V;
+  U:=Y[1]:V:=Y[2]:
+  return [expand((q+2*s*q-s^2)*V+2*ps*q*(diff(V,s)-s*diff(V,q))),
+          expand(2*(diff(U,s)-s*diff(U,q)))]
+end proc:
+# The triangular partial inverse. Any obstruction is tested at the end.
+rev:=proc(Z) local i,w,j,f1,f2,U,V,T,e,d,k;
+ f1:=expand(Z[1]):f2:=expand(Z[2]):
+ U:=0:V:=0:
+ if f2<>0 then
+    for j from degree(f2,q) by -1 to 0 do
+       w:=int(coeff(f2,q,j)/2,s):
+       U:=U+w*q^j:
+       if j>0 then f2:=expand(f2+2*s*j*q^(j-1)*w) fi:
+    od:
+ fi:
+ if f1<>0 then
+    for i from degree(f1,s) by -1 to 2 do
+       e:=coeff(f1,s,i):if e=0 then next fi:
+       w:=-s^(i-2)*add(coeff(e,q,j)*q^j/(1+2*j),j=0..degree(e,q)):
+       V:=V+w:f1:=expand(f1-lx([0,w])[1]):
+    od:
+ fi:
+ return [expand(U),expand(V)]
+end proc:
+Z:=[1,0]:Y:=Z:
+for i to 16 do
+  f:=trhs(Z):
+  Z:=rev(f):
+  Y:=zip((u,v)->expand(u+v),Y,Z):
+  printf("Step %d, term counts %d and %d.\n",i,nops(Y[1]),nops(Y[2])):
+  if Z=[0,0] then break fi:
+od:
+res:=zip((u,v)->expand(u-v),trhs(Y),lx(Y)):
+printf("final residual: %a %a,%a\n",evalb(res=[0,0]),nops(res[1]),nops(res[2])):
+
+checkCS(res=[0,0],"entire inverse integrating factor equation"):
+checkCS(subs({s=0,q=0},Y[1])=1,"unit constant"):
+checkCS(i=11 and Z=[0,0],"termination of the iteration"):
+# The largest surviving degree in M,C,j,h,g from the five pure
+# power relations alone is at most 4+3+2+1+5=15.
+checkCS(add(kCS-1,kCS in [5,4,3,2,6])=15,"nilpotence bound"):
+
+checkCS(degree(Y[1],{s,q})=18 and degree(Y[2],{s,q})=17,
+        "total degree 36"):
+# Independent verification directly in u,v. Recompute the complete
+# determinant residual without trhs, lx or the pair substitution rules.
+VuvCS:=expand(subs({s=u^2+v^2,q=v^2},Y[1]+u*v*Y[2])):
+PuvCS:=subs(a=1,Pfull):
+QuvCS:=subs(a=1,Qfull):
+RuvCS:=LCS(PuvCS,QuvCS,VuvCS):
+ordUV:=prod(plex(g),tdeg(h,j,z,C,M)):
+basisUV:=Groebner:-Basis([op(sliceA),g^2-z],ordUV):
+zeroCS(nfP(RuvCS,basisUV,ordUV),"direct full residual in u,v"):
+checkCS(subs({u=0,v=0},VuvCS)=1 and degree(VuvCS,{u,v})=36,
+        "unit and degree in the original coordinates"):
+printf("PASS 7. Unit inverse integrating factor, full degree-36 check in u,v.\n"):
+completedCS:=7:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 8. Attainment of twelve cycles
+
+# Section 3.4.2 and Appendix A.1. Compute the lexicographic shape basis. The Sturm count,
+# squarefreeness, five linear equations with constant nonzero slopes and the z^2 test certify
+# the order and rank used for attainment. Rational enclosures certify the sign of f13 and
+# the rounded values without evaluating the recurrence at a rounded parameter vector.
+
+if completedCS = 7 then
+# Recheck the algebraic focus and its rank, Appendix A.1.
+ord12:=tdeg(t,h,j,z,C,a):
+b12:=Groebner:-Basis([seq(PrimCS[n],n=8..12),t*z-1],ord12):
+ptsCS:=Groebner:-Basis(b12,plex(t,h,j,C,z,a),method=convert):
+checkCS(nops(ptsCS)=6,"shape basis length"):
+p89:=primpart(ptsCS[1],a):
+checkCS(indets(p89,name)={a} and degree(p89,a)=89,"degree 89"):
+checkCS(degree(gcd(p89,diff(p89,a)),a)=0,"squarefree polynomial"):
+checkCS(sturm(p89,a,-5/4,-6/5)=1,"unique simple real root in the interval"):
+for n from 2 to 6 do
+    eCS:=ptsCS[n]:
+    vCS:=[z,C,j,h,t][n-1]:
+    checkCS(indets(eCS,name) minus {a}={vCS} and degree(eCS,vCS)=1
+        and type(coeff(eCS,vCS),rational),"constant nonzero linear pivot")
+od:
+zeroCS(Groebner:-NormalForm(z^2,gbCS,ordCS),"index thirteen is nonzero"):
+# Reconstruct the real algebraic point in the original normalized field.
+# Every enclosure has exact rational endpoints. The floating-point root
+# serves ONLY to propose a bracket, checked by signs of P over Q.
+encloseCS:=proc()
+local grid,cut,box,timesI,polyI,uniI,seed,Ac,AI,BI,par,V,U,ww,n,k,
+      ZI,MI,GI,aI,cI,eI,bI,jI,hI,rI,oci,ac,bc,f,H0,Tr,i,l,w,dg,
+      ref,vals,mid,lo,hi;
+    grid:=10^210:
+    cut:=proc(lo,hi) [floor(grid*lo)/grid,ceil(grid*hi)/grid] end proc:
+    box:=y->[y,y]:
+    timesI:=proc(X,Y) local prodI;
+        prodI:=[X[1]*Y[1],X[1]*Y[2],X[2]*Y[1],X[2]*Y[2]]:
+        cut(min(op(prodI)),max(op(prodI)))
+    end proc:
+    uniI:=proc(poly,X) local idx,cc,acc;
+        acc:=[0,0]:
+        for idx from degree(poly,a) by -1 to 0 do
+            cc:=coeff(poly,a,idx):
+            acc:=timesI(acc,X)+cut(cc,cc)
+        od:
+        return acc
+    end proc:
+    polyI:=proc(poly,vars,ims) local co,mm,idx,iv,expo,acc,bx;
+        if expand(poly)=0 then return [0,0] fi:
+        co:=[coeffs(expand(poly),vars,'mm')]: mm:=[mm]:
+        acc:=[0,0]:
+        for idx to nops(co) do
+            checkCS(type(co[idx],rational),"coefficient in Q"):
+            bx:=box(co[idx]):
+            for iv to nops(vars) do
+                for expo to degree(mm[idx],vars[iv]) do
+                    bx:=timesI(bx,ims[iv])
+                od:
+            od:
+            acc:=acc+bx
+        od:
+        return acc
+    end proc:
+    Digits:=300:
+    seed:=fsolve(p89,a=-5/4..-6/5):
+    Ac:=round(grid*seed):
+    AI:=[(Ac-1)/grid,(Ac+1)/grid]:
+    checkCS(-5/4<AI[1] and AI[2]<-6/5 and
+       subs(a=AI[1],p89)*subs(a=AI[2],p89)<0,"rational signs at the two endpoints"):
+    for n from 2 to 6 do
+        ww:=[z,C,j,h,t][n-1]:
+        U:=expand(-subs(ww=0,ptsCS[n])/coeff(ptsCS[n],ww)):
+        checkCS(degree(U,a)<=88,"shape representation degree"):
+        V[ww]:=uniI(U,AI):
+        checkCS(V[ww][2]-V[ww][1]<10^(-115),"precision of the shape reconstruction")
+    od:
+    ZI:=V[z]:
+    checkCS(ZI[2]<0,"negative Z at the selected root"):
+    BI:=timesI(ZI,V[t]):
+    checkCS(BI[1]<=1 and 1<=BI[2],"enclosure of T*Z"):
+    MI:=[-1,-1]:
+    # The positive square root is bounded by exact integer square roots.
+    GI:=[isqrt(floor(-ZI[2]*grid^2))/grid,(isqrt(ceil(-ZI[1]*grid^2))+1)/grid]:
+    checkCS(GI[1]>0 and GI[1]^2<=-ZI[2] and -ZI[1]<=GI[2]^2,"positive g"):
+    aI:=-AI[[2,1]]: bI:=-3*GI[[2,1]]:
+    cI:=V[C]+timesI(AI,AI)+timesI(box(-1/2),AI):
+    eI:=MI+AI: jI:=-V[j][[2,1]]: hI:=V[h]:
+    par:=[aI,V[C],jI,hI,GI,MI]:
+    rI:=[seq(polyI(rrFull[k],[a,C,j,h,g,M],par),k=1..7)]:
+    # Independent interval form of (27). No focus is set to zero.
+    ac:=[box(0),aI,bI,cI]:
+    bc:=[box(-1),box(0),eI,GI]:
+    H0[2]:=[box(0),box(0),box(2)]:
+    for n from 4 by 2 to 30 do
+        Tr:=Array(0..n,fill=[0,0]):
+        dg:=n-2:
+        for i from 0 to dg do
+            w:=H0[dg][i+1]:
+            for l from 0 to 3 do
+                if i<dg then Tr[i+l]:=Tr[i+l]+(dg-i)*timesI(w,ac[l+1]) fi:
+                if i>0 then Tr[i+l-1]:=Tr[i+l-1]+i*timesI(w,bc[l+1]) fi:
+            od:
+        od:
+        dg:=n-6:
+        if dg>=2 then
+            for i from 0 to dg do
+                w:=H0[dg][i+1]:
+                for l from 0 to 6 do
+                    Tr[i+l]:=Tr[i+l]+dg*timesI(w,rI[l+1])
+                od:
+            od:
+        fi:
+        if n>=6 then f[(n-4)/2]:=Tr[0] fi:
+        if n<30 then
+            H0[n]:=[seq(timesI(box(-1/(n-i)),Tr[i+1]),i=0..n-1),box(0)]
+        fi:
+    od:
+    for n to 12 do
+        checkCS(-10^(-85)<f[n][1] and f[n][1]<=0 and
+                0<=f[n][2] and f[n][2]<10^(-85),["encloses zero",n])
+    od:
+    checkCS(f[13][2]<0 and f[13][2]-f[13][1]<10^(-85),"strictly negative f13"):
+    vals:=[aI,bI,cI,box(0),eI,GI,op(rI),f[13]]:
+    ref:=[123602223,-1458703252,4178808699,0,-223602223,486234417,
+          121558604,-992613933,-781635335,5137392618,-25262701386,
+          42133679842,2972722906,-268878859651]:
+    printf("Shape reconstruction with rational endpoints: Z < 0, M = -1.\n"):
+    printf("Parameters a,b,c,d,e,g,r0,...,r6 and f13 (30 decimal places):\n"):
+    for n to nops(vals) do
+        lo:=vals[n][1]: hi:=vals[n][2]:
+        mid:=round(10^30*(lo+hi)/2):
+        checkCS(mid-1/2<10^30*lo and 10^30*hi<mid+1/2,["30 places",n]):
+        printf(" %2d: %a / 10^30\n",n,mid):
+        checkCS(ref[n]-1/2<10^8*lo and 10^8*hi<ref[n]+1/2,
+               ["rounding in Appendix A.1",n])
+    od:
+    printf("The first twelve intervals contain zero. The upper endpoint for f13 is negative.\n"):
+    printf("All eight-place values in Appendix A.1 verified by strict rational comparisons.\n"):
+end proc:
+encloseCS():
+printf("PASS 8. Squarefree polynomial of degree 89, one root in (-5/4,-6/5), five linear pivots.\n"):
+completedCS:=8:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 9. Nonmembership at the original parameter origin
+
+# Section 3.4.2. Restrict to Z6 and eta = 0, divide by g and take the even part in g. For
+# i = 8,...,14 use the raw quotients f[i]/g of weight i-2 in (a,M,C,j,h,z) with weights
+# (1,1,2,3,4,3). Multiply by all monomials of weight 14-i. Setting M = 1 retains a
+# distinct five-variable monomial for each such multiplier. In order of increasing i and
+# then lexicographically increasing exponents, evaluate the resulting columns at
+# (A,C,J,K,g) = (r,r^7,r^29,r^61,r^47) for r = 1,...,86, with Z = g^2. All denominators
+# are invertible modulo 1009. A nonzero determinant proves independence over the
+# rationals and reals. The first 85 columns therefore cannot span the last one. Taking
+# the weight-12 component rules out analytic membership at the origin. The generation on
+# weighted charts and the cyclicity bound remain valid.
+
+if completedCS=8 then
+originCS:=proc()
+local p,focus,rowAt,colmon,i,N,mat,jj,kk,iv,piv,det0,ind,fac,w,Mul,counts;
+    p:=1009:
+    # Equation (27), with all energy coefficients reduced modulo p.
+    focus:=proc(aa,cc,gg,rrr,top)
+    local dd,H0,T0,P0,Q0,ii,ll,s0,u0,V0,tmp;
+        P0:=[0,aa,-3*gg,cc]: Q0:=[-1,0,1-aa,gg]:
+        H0:=table(): H0[2]:=[0,0,2]: V0:=[]:
+        for dd from 4 by 2 to 2*top+4 do
+            T0:=Array(0..dd,fill=0): s0:=dd-2:
+            for ii from 0 to s0 do
+                u0:=H0[s0][ii+1]:
+                if u0=0 then next fi:
+                for ll from 0 to 3 do
+                    if ii<s0 then T0[ii+ll]:=T0[ii+ll]+(s0-ii)*u0*P0[ll+1] fi:
+                    if ii>0 then T0[ii+ll-1]:=T0[ii+ll-1]+ii*u0*Q0[ll+1] fi:
+                od:
+            od:
+            s0:=dd-6:
+            if s0>=2 then
+                for ii from 0 to s0 do
+                    u0:=H0[s0][ii+1]:
+                    for ll from 0 to 6 do
+                        T0[ii+ll]:=T0[ii+ll]+s0*u0*rrr[ll+1]
+                    od:
+                od:
+            fi:
+            tmp:=T0[0] mod p:
+            if dd>=6 then V0:=[op(V0),tmp] fi:
+            if dd<2*top+4 then
+                H0[dd]:=[seq((-T0[ii+1]/(dd-ii) mod p),ii=0..dd-1),0]
+            fi:
+        od:
+        return V0
+    end proc:
+    # Exponents are ordered lexicographically in (A,C,J,K,Z).
+    # At M=1 the unused weight determines the exponent of M uniquely.
+    colmon:=proc(n0)
+    local u,v,b0,w0,k0,L0;
+        L0:=[]:
+        for u from 0 to n0 do
+          for v from 0 to iquo(n0-u,2) do
+            for b0 from 0 to iquo(n0-u-2*v,3) do
+              for w0 from 0 to iquo(n0-u-2*v-3*b0,4) do
+                for k0 from 0 to iquo(n0-u-2*v-3*b0-4*w0,3) do
+                  L0:=[op(L0),[u,v,b0,w0,k0]]
+                od
+              od
+            od
+          od
+        od:
+        return L0
+    end proc:
+    Mul:=[seq(colmon(14-i),i=8..14)]:
+    counts:=map(nops,Mul):
+    if counts<>[35,22,14,8,4,2,1] then error "wrong weight-12 counts" fi:
+    rowAt:=proc(t0)
+    local aa,cc,gg,ee,css,js,hs,rs,f0,u,l0,mon0,pt,res0,idx;
+        aa:=t0: css:=t0^7 mod p: js:=t0^29 mod p:
+        hs:=t0^61 mod p: gg:=t0^47 mod p:
+        ee:=1-aa: cc:=(css+aa^2-aa/2) mod p:
+        pt:=[aa,css,js,hs,gg^2 mod p]:
+        # Appendix A.1, with r[5] temporarily set to zero.
+        rs:=[-gg/4,js,gg*(19*aa-ee)/16,hs,
+             -gg*((21*aa^2-22*aa*ee+5*ee^2-128*cc)+192*js)/64,0,
+             gg*(21*aa^3-85*aa^2*ee+71*aa*ee^2-15*ee^3-128*cc*(2*aa-ee)
+             -1536*gg^2+(64*aa-704*ee)*js-768*hs)/768]:
+        rs:=[seq((rs[u] mod p),u=1..7)]:
+        f0:=focus(aa,cc,gg,rs,7):
+        rs[6]:=(-33*f0[7]/(32*gg)) mod p:
+        f0:=focus(aa,cc,gg,rs,14):
+        if f0[1..7]<>[0$7] then error "incorrect pivots at row %1",t0 fi:
+        res0:=[]:
+        for idx from 8 to 14 do
+            for mon0 in Mul[idx-7] do
+                l0:=(f0[idx]/gg) mod p:
+                for u from 1 to 5 do l0:=(l0*pt[u]^mon0[u]) mod p od:
+                res0:=[op(res0),l0]
+            od
+        od:
+        return res0
+    end proc:
+    # Elimination in F_p, without clearing the column scalars of f[i]/g.
+    N:=86: mat:=Matrix([seq(rowAt(i),i=1..N)]): det0:=1:
+    for jj from 1 to N do
+        piv:=jj:
+        while piv<=N and mat[piv,jj]=0 do piv:=piv+1 od:
+        if piv>N then error "singular evaluation matrix at column %1",jj fi:
+        if piv<>jj then
+            det0:=-det0:
+            for kk from jj to N do
+                w:=mat[piv,kk]: mat[piv,kk]:=mat[jj,kk]: mat[jj,kk]:=w
+            od
+        fi:
+        det0:=(det0*mat[jj,jj]) mod p:
+        iv:=(1/mat[jj,jj]) mod p:
+        for ind from jj+1 to N do
+            fac:=(iv*mat[ind,jj]) mod p:
+            for kk from jj+1 to N do
+                mat[ind,kk]:=(mat[ind,kk]-fac*mat[jj,kk]) mod p
+            od:
+            mat[ind,jj]:=0
+        od
+    od:
+    if det0<>554 then error "expected determinant 554, obtained %1",det0 fi:
+    printf("PASS 9. Weight-12 columns %a. Determinant %d modulo %d. Ranks 85 and 86.\n",counts,det0,p):
+end proc:
+originCS():
+completedCS:=9:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 10. Independent rational rank test in the six weighted variables
+
+# Compute the quotients P[8],...,P[14] directly by (27), retaining M and every rational
+# scalar. Use all 261 monomials of weight twelve in (a,M,C,j,h,z). The first 85 columns
+# and the augmented matrix have ranks 85 and 86 by fraction-free elimination over the
+# rationals. Check the augmented rank modulo 1013 and 1019 and evaluate a second
+# determinant modulo 1009 at r = 87,...,172. The rational rank test uses neither
+# specialization nor evaluation.
+
+if completedCS=9 then
+coefficientsCS:=proc()
+local a,M,C,j,h,z,g,t,p,q,U,R,i,k,b,slopes,F,mons,V,mu,
+      index,B,m,mm,alpha,L,mon,rows,nc,mons12,nt,CC,raw,den,
+      exactRank,rank0,rank1,pp,modrank,E,N,uw,u,detv;
+
+    # In (27) put H_n(u,v)=u^n H[n](v/u). Compute T_n(1,t)
+    # by ordinary differentiation, with t=v/u. Keep M free.
+    p:=a*t-3*g*t^2+(C+a^2-a*M/2)*t^3:
+    q:=-1+(M-a)*t^2+g*t^3:
+    R:=[0,j,0,h,0,0,0]:
+    F:=proc(top)
+    local d,dd,S,T0,H0,res,R0,l;
+        R0:=add(R[l+1]*t^l,l=0..6):
+        H0:=table(): H0[2]:=2*t^2: res:=[]:
+        for d from 4 by 2 to 2*top+4 do
+            dd:=d-2: S:=H0[dd]:
+            T0:=dd*p*S+(q-t*p)*diff(S,t):
+            if d>=8 then T0:=T0+(d-6)*R0*H0[d-6] fi:
+            T0:=collect(T0,t,expand):
+            if d>=6 then res:=[op(res),expand(coeff(T0,t,0))] fi:
+            if d<2*top+4 then
+                # A cubic step can decrease the v exponent by at most two,
+                # a radial step by at most one. Terms with exponent above
+                # 2*top+4-d cannot reach a constant coefficient.
+                H0[d]:=-add(coeff(T0,t,l+1)*t^l/(d-l),
+                              l=0..min(d-1,2*top+4-d)):
+            fi:
+        od:
+        return res
+    end proc:
+
+    # Recover the remaining pivots as polynomials, without using Group 1.
+    # The first two vanish since d=0 and b=-3g.
+    slopes:=[32/7,32/45,32/77,32/39,32*g/33]:
+    for k from 3 to 7 do
+        i:=[1,3,5,7,6][k-2]:
+        b:=F(k)[k]:
+        R[i]:=1:
+        if expand(F(k)[k]-b-slopes[k-2])<>0 then error "pivot %1",k fi:
+        R[i]:=expand(-b/slopes[k-2]):
+        if not type(R[i],polynom(rational,[a,M,C,j,h,g])) then
+            error "nonpolynomial pivot %1",k
+        fi:
+    od:
+    raw:=F(14):
+    if raw[1..7]<>[0$7] then error "nonzero initial focus quantities" fi:
+    for m from 8 to 14 do
+        U[m]:=add(coeff(raw[m],g,2*k+1)*z^k,k=0..iquo(degree(raw[m],g)-1,2)):
+        if expand(g*subs(z=g^2,U[m])-raw[m])<>0 then
+            error "failure of oddness at %1",m
+        fi:
+    od:
+
+    # The exponent of M fills the unused weight. This gives exactly
+    # the column order in Group 9, with no numerical specialization.
+    mons:=proc(D)
+    local l1,l2,l3,l4,l5,u0,L0;
+        L0:=[]:
+        for l1 from 0 to D do
+          for l2 from 0 to iquo(D-l1,2) do
+            for l3 from 0 to iquo(D-l1-2*l2,3) do
+              for l4 from 0 to iquo(D-l1-2*l2-3*l3,4) do
+                for l5 from 0 to iquo(D-l1-2*l2-3*l3-4*l4,3) do
+                  u0:=D-l1-2*l2-3*l3-4*l4-3*l5:
+                  L0:=[op(L0),a^l1*M^u0*C^l2*j^l3*h^l4*z^l5]
+                od
+              od
+            od
+          od
+        od:
+        return L0
+    end proc:
+    V:=[a,M,C,j,h,z]:
+    mons12:=mons(12): rows:=nops(mons12):
+    if rows<>261 or nops(convert(mons12,set))<>261 then error "basis" fi:
+    index:=table():
+    for k to rows do index[mons12[k]]:=k od:
+    B:=Matrix(rows,86,storage=sparse): nc:=0: nt:=[]:
+    for m from 8 to 14 do
+        mu:=mons(14-m):
+        L:=[coeffs(expand(U[m]),V,'mon')]: mon:=[mon]:
+        nt:=[op(nt),nops(L)]:
+        for mm in mu do
+            nc:=nc+1:
+            for k to nops(L) do
+                alpha:=mm*mon[k]:
+                if not assigned(index[alpha]) then error "weight at %1",m fi:
+                B[index[alpha],nc]:=L[k]
+            od
+        od:
+    od:
+    if nc<>86 or nt<>[15,26,44,68,100,141,196] then error "support %1",nt fi:
+
+    # Clear one denominator per column. Bareiss elimination operates
+    # on the integer matrix and checks every division for exactness.
+    CC:=Matrix(rows,nc):
+    for k to nc do
+        den:=ilcm(seq(denom(B[i,k]),i=1..rows)):
+        if igcd(den,1009*1013*1019)<>1 then error "bad denominator" fi:
+        for i to rows do CC[i,k]:=den*B[i,k] od
+    od:
+    exactRank:=proc(D,nr,nd)
+    local Y,c0,r0,v0,w0,u0,last0,lead0,top0,rmd;
+        Y:=Matrix(D): last0:=1:
+        for c0 to nd do
+            r0:=c0:
+            while r0<=nr and Y[r0,c0]=0 do r0:=r0+1 od:
+            if r0>nr then error "dependent column %1",c0 fi:
+            if r0<>c0 then
+                for w0 from c0 to nd do
+                    u0:=Y[r0,w0]: Y[r0,w0]:=Y[c0,w0]: Y[c0,w0]:=u0
+                od
+            fi:
+            lead0:=Y[c0,c0]:
+            for v0 from c0+1 to nr do
+                for w0 from c0+1 to nd do
+                    top0:=lead0*Y[v0,w0]-Y[v0,c0]*Y[c0,w0]:
+                    Y[v0,w0]:=iquo(top0,last0,'rmd'):
+                    if rmd<>0 then error "nonexact Bareiss division" fi
+                od:
+                Y[v0,c0]:=0
+            od:
+            last0:=lead0
+        od:
+        return nd
+    end proc:
+    rank0:=exactRank(CC,rows,nc-1):
+    rank1:=exactRank(CC,rows,nc):
+    if [rank0,rank1]<>[85,86] then error "rational ranks" fi:
+    printf("PASS 10a. Raw supports %a. Exact ranks over Q, %d rows: %d and %d.\n",
+            nt,rows,rank0,rank1):
+
+    # Two independent finite-field rank checks on the full coefficient matrix.
+    for pp in [1013,1019] do
+        N:=LinearAlgebra:-Modular:-Mod(pp,CC,integer[]):
+        modrank:=LinearAlgebra:-Modular:-Rank(pp,N):
+        if modrank<>86 then error "rank modulo %1",pp fi:
+        printf("PASS 10b. Rank %d modulo %d.\n",modrank,pp)
+    od:
+
+    # Evaluate the unscaled rational columns at a second set of points.
+    # Here z=g^2=r^94. Use the actual rational coefficients of B.
+    E:=Matrix(86,rows):
+    for k to rows do
+        u:=mons12[k]:
+        uw:=degree(u,a)+7*degree(u,C)+29*degree(u,j)+61*degree(u,h)+94*degree(u,z):
+        for i to 86 do E[i,k]:=(i+86)&^uw mod 1009 od
+    od:
+    N:=Matrix(rows,nc,(i,k)->(B[i,k] mod 1009)):
+    detv:=LinearAlgebra:-Modular:-Determinant(1009,
+          LinearAlgebra:-Modular:-Mod(1009,E . N,integer[])) mod 1009:
+    if detv<>469 then error "second sample determinant %1",detv fi:
+    printf("PASS 10c. Evaluation at r = 87,...,172 gives determinant %d modulo 1009.\n",detv):
+end proc:
+coefficientsCS():
+completedCS:=10:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+if completedCS=10 then
+    printf("All ten algebraic checks passed.\n")
+end if:
+
+# Section 3.4.2 and Appendix A.2 explain how the verified identities give cancellation in
+# every degree, how the coordinates cover the parameter directions and why the displacement
+# has at most twelve positive isolated zeros.

@@ -1,0 +1,374 @@
+# B01. Pure septics. Center equations and ordered reductions
+
+# Theorem 1.1(iii). Section 3.2. Run this worksheet from the first input in Maple 2023.
+# Compute the first fifteen focus quantities in the fourteen original coefficients and
+# eliminate the center equations. Group 7 compares the result with reference [6].
+
+restart:
+
+# Group 1. Original coefficients and homogeneous energy
+
+# Section 3.2.1, equations (2) and (3). The coefficient lists represent P7 and Q7 in
+# increasing powers of v, exactly as in the manuscript. H is the coefficient of v^7 in the
+# first equation. F is the coefficient of u^2*v^5. The entry focus[j] denotes the jth
+# focus quantity. The recurrence uses H2=4*v^2 and Hj(0,v)=0 in higher degrees.
+
+FocusSeptic := proc(p::list,q::list,count::posint,reduce)
+    local energy,residual,m;
+    energy := proc(n,j)
+        option remember;
+        if n=2 and j=2 then return 4 end if;
+        if n<2 or j<0 or j>=n then return 0 end if;
+        expand(-residual(n,j+1)/(n-j))
+    end proc;
+    residual := proc(n,j)
+        option remember;
+        local k,d;
+        d := n-6;
+        reduce(add((d-j+k)*p[k+1]*energy(d,j-k)
+               +(j-k+1)*q[k+1]*energy(d,j-k+1),k=0..7))
+    end proc;
+    [seq(residual(6*m+8,0),m=1..count)]
+end proc:
+
+pr:=[0,A,B,C,D,F,G,H]: qr:=[-1,V,K,L,M,N,P,Q]:
+variables:=[Q,N,L,F,C,A,P,M,K,H]:
+ord:=tdeg(op(variables)):
+fullOrder:=prod(plex(V,B,D,G),ord):
+weights:={A=tt^2,K=tt^2,L=tt^3,C=tt^4,M=tt^4,N=tt^5,
+          F=tt^6,P=tt^6,Q=tt^7,H=tt^8}:
+focus:=FocusSeptic(pr,qr,15,expand):
+rawCounts:=[1,seq(nops(focus[i]),i=2..15)]:
+
+if not evalb(rawCounts=[1,4,13,37,94,218,475,977,1917,3613,6577,11602,19917,33354,54627]) then error "Unreduced support counts" end if:
+rawCounts;
+
+# Group 2. Four pivot equations from the recursion
+
+# Section 3.2.1. Solve F1 to F4 successively in V, B, D and G. The remaining polynomial
+# ring retains the original ten coefficients.
+
+pivotNames:=[V,B,D,G]: pivotRules:={}:
+initial:=[seq(Groebner:-NormalForm(focus[i],Groebner:-Basis(focus[1..i-1],fullOrder),fullOrder),i=1..4)]:
+for j to 4 do
+  pj:=expand(subs(pivotRules,focus[j])):
+  if degree(pj,pivotNames[j])<>1 or not type(coeff(pj,pivotNames[j]),rational) then error "Nonconstant pivot" end if:
+  pivotRules:=pivotRules union {pivotNames[j]=expand(solve(pj,pivotNames[j]))}:
+end do:
+graph:=map(expand,subs(pivotRules,focus)):
+if graph[1..4]<>[0,0,0,0] then error "Elimination failed" end if:
+weightsCheck:={seq(vv=vv*subs(weights,vv),vv in variables)}:
+for j from 5 to 15 do
+ if expand(subs(weightsCheck,graph[j])-tt^(2*j-1)*graph[j])<>0 then error "Unexpected weight at index %1",j end if:
+end do:
+map(factor,initial);
+
+# Group 3. Ordered normal forms through index fifteen
+
+# Section 3.2.1, the Bautin ideal. Divide each new focus quantity by a weighted Groebner
+# basis of its predecessors. The maximum query weight is 29. Inspect allRemainders,
+# orderedMembership and rankCheck. The five row ranks are computed by counting monomials
+# in the initial ideal at the relevant weights. The eleventh leading term is checked in
+# the original coefficient ring. The first ten quantities suffice locally on the
+# directional charts in Section 3.2.2. This does not imply stabilization of the original
+# polynomial ideal at index ten or fifteen.
+
+Weight:=proc(monom) degree(subs(weights,monom),tt) end proc:
+# Since all S-pairs of weight <= s have been processed, the dimension
+# of the preceding ideal in weight s equals the number of distinct
+# monomials of weight s divisible by an existing leading monomial.
+WtMon:=proc(r::integer,h::posint)
+    option remember;
+    local jj,tail;
+    if r=0 then return [1] end if;
+    if r<0 or h>nops(variables) then return [] end if;
+    [seq(seq(variables[h]^jj*tail,tail in WtMon(r-jj*Weight(variables[h]),h+1)),
+         jj=0..iquo(r,Weight(variables[h])))]
+end proc:
+degreeRanks:=table():
+# Weighted Buchberger algorithm, processing homogeneous S-pairs by weight.
+TruncatedTests:=proc(fs, growPastTen::boolean)
+    global degreeRanks;
+    local G,lt,bucket,total,idx,AddPoly,i,j,k,s,w,pair,multi,rr,pol,
+          output,degreeBound,monom;
+    degreeBound:=29;
+    G:=table(): lt:=table(): bucket:=table(): total:=0:
+    for s from 1 to degreeBound do bucket[s]:=[] end do:
+    # Insert a monic polynomial and schedule its non-coprime critical pairs.
+    AddPoly:=proc(f)
+        local mlt,idx,i,lcmMono,gc,sw;
+        idx:=total+1; total:=idx;
+        G[idx]:=expand(f/Groebner:-LeadingCoefficient(f,ord));
+        mlt:=Groebner:-LeadingMonomial(f,ord); lt[idx]:=mlt;
+        for i to idx-1 do
+            gc:=gcd(mlt,lt[i]);
+            if gc=1 then next end if;
+            lcmMono:=normal(mlt*lt[i]/gc); sw:=Weight(lcmMono);
+            if sw<=degreeBound then bucket[sw]:=[op(bucket[sw]),[i,idx,lcmMono]] end if;
+        end do;
+    end proc:
+    output:=table():
+    for s from 1 to degreeBound do
+        idx:=1;
+        while idx<=nops(bucket[s]) do
+            pair:=bucket[s][idx]; idx:=idx+1; i,j,multi:=op(pair);
+            pol:=expand(normal(multi/lt[i])*G[i]-normal(multi/lt[j])*G[j]);
+            if pol=0 then next end if;
+            rr:=Groebner:-NormalForm(pol,[seq(G[k],k=1..total)],ord);
+            if rr<>0 then AddPoly(rr) end if;
+        end do;
+        # All critical pairs of this weight have been resolved before the query.
+        if s>=9 and irem(s,2)=1 then
+            w:=(s+1)/2;
+            rr:=Groebner:-NormalForm(fs[w],[seq(G[k],k=1..total)],ord);
+            if growPastTen and w>=11 then
+               degreeRanks[w]:=nops({seq(seq(lt[k]*monom,monom in WtMon(s-Weight(lt[k]),1)),k=1..total)});
+            end if;
+            output[w]:=rr;
+            if rr<>0 and (w<=10 or growPastTen) then AddPoly(rr) end if;
+
+        end if;
+    end do;
+    [seq(output[k],k=5..15)]
+end proc:
+
+ordered:=TruncatedTests(graph,true):
+
+allRemainders:=[op(initial),op(ordered)]:
+counts:=[seq(`if`(type(re, `+`),nops(re),1),re in allRemainders)]:
+if counts<>[1,2,4,8,13,14,21,35,52,58,60,84,90,88,87] then error "Remainder term counts" end if:
+rankCheck:=[seq(degreeRanks[j],j=11..15)]:
+if rankCheck<>[156,284,497,835,1357] then error "Weighted component dimensions" end if:
+printf("Section 3.2.1. Ranks of the preceding components for j=11,...,15 = %a.\n",rankCheck):
+leads:=[seq(Groebner:-LeadingMonomial(re,fullOrder),re in allRemainders)]:
+
+if expand(leads[11]*Groebner:-LeadingCoefficient(allRemainders[11],fullOrder)+2496*F*L^3*P/531184375)<>0 then error "Section 3.2.1 eleventh leading term" end if:
+printf("Section 3.2.1: leading term at index 11 verified in the original ring.\n"):
+orderedMembership:=[seq(evalb(allRemainders[j]=0),j=11..15)]:
+if not evalb(orderedMembership=[false,false,false,false,false]) then error "Unexpected ideal membership" end if:
+if member(0,allRemainders) then error "A retained focus quantity has zero remainder" end if:
+[seq([j,rawCounts[j],counts[j],leads[j]],j=1..15)];
+
+# Group 4. Independent elimination on six coefficient charts
+
+# Section 3.2.1. The input to every chart is the list graph computed by the recurrence and
+# the four constant pivot divisions. A power of a variable is removed only on a chart on
+# which it is invertible. The open chart gives the unit ideal and the contradiction 4/5 =
+# 0. The other charts recover the three center mechanisms.
+
+# On a chart, unit=1 or a variable known to be nonzero.
+chartBasis:=proc(f,chart,unit,order,openCheck)
+ local gb,r,j,fj,cr,t1,t2,kappa;
+ gb:=[]:
+ for j from 5 to 10 do
+   fj:=expand(subs(chart,f[j])):
+   r:=Groebner:-NormalForm(fj,gb,order):
+   if openCheck and assigned(shortEq[j]) then
+      cr:=Groebner:-NormalForm(expand(X*shortEq[j]),gb,order):
+      if cr=0 or r=0 then error "Missing chart relation at %1",j end if:
+      kappa:=normal(r/cr):
+      if not type(kappa,rational) then error "Chart lift failed at %1",j end if:
+   end if:
+   if r=0 then next end if:
+   if unit<>1 then r:=expand(r/unit^ldegree(r,unit)) end if:
+   gb:=Groebner:-Basis([op(gb),primpart(r)],order):
+ end do:
+ gb
+end proc:
+openChart:={L=1, K=S-T,N=(3*T-2*S)/5,A=(X-S+T)/3,C=X*Y-M,F=X*Z-3*P}:
+shortEq:=table():
+shortEq[5]:=S^2-S*T+2*S*Y+3*M+15*Q+3*Z:
+shortEq[6]:=5*M*S+30*M*Y+150*Q*Y-10*S*Z+15*T*Z+15*P+2:
+shortEq[7]:=25*P*S+150*P*Y+375*Q*Z+6*S+24*Y:
+shortEq[8]:=S^2+6*T*Y+3*M:
+shortEq[9]:=25*S^3-675*T*Z-675*P-54:
+shortEq[10]:=-50*S^3*Y-225*S^2*Z-675*M*Z+1350*P*Y+36*S+216*Y:
+allCharts:=[
+ [openChart,X,plex(Q,P,M,Y,Z,T,S,H,X),true],
+ [{L=0,N=1,A=(X-K)/3,C=U-M,F=W-3*P},1,plex(X,U,W,Q,P,M,K,H),false],
+ [{L=0,N=0,Q=1,A=(X-K)/3,C=U-M,F=W-3*P},1,plex(X,U,W,P,M,K,H),false],
+ [{L=0,N=0,Q=0},1,plex(A,K,C,M,F,P,H),false],
+ [{L=1,K=-3*A,C=-M,F=W-3*P},1,plex(W,Q,P,N,M,A,H),false],
+ [{L=1,K=-3*A,C=U-M,F=W-3*P},U,plex(W,N,P,Q,U,M,A,H),false]
+]:
+basisCharts:=[seq(chartBasis(graph,op(ch)),ch in allCharts)]:
+expectCharts:=[[1],[W,U,X],[W,U,X],[],[W],
+  [2*A^2+M+5*Q,-50*A^3-25*A*M+25*P+4,-6*A+5*N,-2*A*U+W]]:
+if map(expand,basisCharts[-1])<>map(expand,expectCharts[-1]) or
+   basisCharts[1..5]<>expectCharts[1..5] then error "Chart basis" end if:
+# Hand elimination on the open chart, checked from the raw quantities above.
+mSub:=solve(shortEq[8],M): pSub:=solve(shortEq[9],P):
+eTen:=expand(subs({M=mSub,P=pSub},shortEq[10])):
+ySub:=solve(eTen,Y):
+qSub:=solve(subs(Y=ySub,subs(M=mSub,shortEq[5])),Q):
+contradiction:=expand(subs({Y=ySub,Q=qSub},subs({M=mSub,P=pSub},shortEq[6]))):
+if eTen<>36*S+108*Y or contradiction<>4/5 then error "Open chart proof" end if:
+[basisCharts,contradiction];
+
+# Group 5. Sufficiency on the three center components
+
+# Section 3.2.1, the quartic component. Keep the free coordinates symbolic and check the
+# divergence, reflection and pullback identities. All fifteen focus quantities vanish on
+# each resulting component.
+
+hamRules:={V=0,K=-3*A,B=-3*L/5,M=-C,D=-5*N/3,P=-F/3,G=-7*Q}:
+revRules:={V=0,B=0,D=0,G=0,L=0,N=0,Q=0}:
+quarticRules:={V=0,K=-3*A,B=-3*L/5,N=6*A*L/5,D=-2*A*L,
+   P=A*(2*A^2+M)-4*L^2/25,Q=-L*(2*A^2+M)/5,
+   F=2*A*(C+M)-3*(A*(2*A^2+M)-4*L^2/25),
+   G=7*L*(2*A^2+M)/5-4*L*(C+M)/5}:
+du:=v+add(pr[i+1]*u^(7-i)*v^i,i=0..7):
+dv:=add(qr[i+1]*u^(7-i)*v^i,i=0..7):
+quarticForm:=u^4/2+A*u^2*v^2-2*L*u*v^3/5-(2*A^2+M)*v^4/2:
+# Jacobian of the quartic substitution and its critical ray.
+jacPhi:=expand(diff(quarticForm,u)*diff(v^2,v)-diff(quarticForm,v)*diff(v^2,u)):
+if expand(jacPhi-2*v*diff(quarticForm,u))<>0 or subs(v=0,quarticForm)<>u^4/2 then error "Quartic critical image" end if:
+if expand(subs(u=w*v,quarticForm)-v^4*subs({u=w,v=1},quarticForm))<>0 then error "Quartic image boundary" end if:
+mechanismTests:=[
+ expand(subs(hamRules,diff(du,u)+diff(dv,v))),
+ expand(subs(revRules,du+subs(v=-v,du))),
+ expand(subs(revRules,dv-subs(v=-v,dv))),
+ expand(subs(quarticRules,dv)+quarticForm*diff(quarticForm,u)),
+ expand(subs(quarticRules,du)-v-quarticForm*diff(quarticForm,v)
+      -2*(C+M)*quarticForm*v^3-(H-(2*A^2-C)*(2*A^2+M))*v^7)]:
+if not evalb(mechanismTests=[0,0,0,0,0]) then error "Center mechanism identity" end if:
+branchChecks:=[seq(map(expand,subs(branch,graph)),branch in [hamRules,revRules,quarticRules])]:
+if not evalb({seq(op(rr),rr in branchChecks)}={0}) then error "Focus quantity on a center component" end if:
+[mechanismTests,branchChecks];
+
+# Group 6. A rational fine focus and nine unfolding directions
+
+# Section 3.2.2, attainment. All differentiations are taken on the full polynomial family
+# before substitution at the rational focus.
+
+witnessPoint:={A=0,B=-2,C=1/3,D=8/9,F=10/3,G=86/27,H=0,
+    V=0,K=1,L=10/3,M=-1/3,N=-4/3,P=-23/27,Q=-14/27}:
+directions:=[V,B,D,F,G,L,M,P,Q]:
+directValues:=map(expand,subs(witnessPoint,focus[1..10])):
+directDet:=LinearAlgebra:-Determinant(Matrix(9,9,
+    (i,j)->subs(witnessPoint,diff(focus[i],directions[j])))):
+witnessCheck:=evalb(directValues[1..9]=[0$9]
+    and directValues[10]=765952/2528907561
+    and directDet=281474976710656/104523005462255612660526973875):
+if not witnessCheck then error "Order-ten focus or unfolding determinant" end if:
+[directValues,directDet];
+
+# Group 7. Comparison with the English edition of reference [6]
+
+# Section 3.2.1. After the independent proof, check the denominator in the L=0 branch on
+# page 161 and differentiate the displayed first integral in the septic specialization of
+# equation (19) in reference [6].
+
+# Arithmetic checks made after completing the center classification.
+arithPoint:={A=1/3,D=-5/3,G=-2/3,N=1,B=0,C=0,F=0,H=0,V=0,K=0,L=0,M=0,P=0,Q=0}:
+page161:=map(expand,subs(arithPoint,focus[1..9])):
+if page161<>[0$8,32/301599] then error "Ninth focus on the L=0 branch" end if:
+# In (19) of reference [6], put all a[k]=0. Use p=1 for the septic specialization.
+p19:=1:
+printedDerivative:=expand(diff(2*(p19+1)*w+4*t^p19,t)-2*t^p19*diff(2*(p19+1)*w+4*t^p19,w)):
+correctedDerivative:=expand(diff(2*(p19+1)*w+4*t^(p19+1),t)-2*t^p19*diff(2*(p19+1)*w+4*t^(p19+1),w)):
+if correctedDerivative<>0 or printedDerivative<>4-8*t then error "First integral comparison" end if:
+[page161,printedDerivative,correctedDerivative];
+
+# Group 8. The first fifteen generators and the order-ten locus
+
+# Section 3.2.2, the order-ten locus. Keep the nonzero ordered remainders in the original
+# ring. Solve F1 through F9 away from the center variety, restore the weights and divide
+# the five higher quantities by F10 on this parametrization. The quotients are polynomials
+# in a,t,X,K,H. Inspect ratioCov for their full expressions.
+
+# Verify the other five charts through F9, with no information from F10.
+zeroTenth:=[op(1..9,graph),0]:
+closed9:=[seq(chartBasis(zeroTenth,op(ch)),ch in allCharts[2..6])]:
+if closed9<>expectCharts[2..6] then error "An additional order-ten chart" end if:
+# Solve E5 through E9 on L=1 and X nonzero. Put d=S+3Y.
+mAt:=solve(shortEq[8],M): pAt:=solve(shortEq[9],P):
+qAt:=solve(subs(M=mAt,shortEq[5]),Q):
+dRules:={M=mAt,P=pAt,Q=qAt}:
+eSix:=expand(subs(Y=(d-S)/3,subs(dRules,shortEq[6]))):
+eSeven:=expand(subs(Y=(d-S)/3,subs(dRules,shortEq[7]))):
+if subs(d=0,eSix)<>4/5 then error "Missing d=0 case" end if:
+zAt:=solve(eSix,Z):
+if normal(zAt-(S^2/9-2*S*d/9+2/(25*d)))<>0 or
+ normal(subs(Z=zAt,eSeven)-4*(25*S*d^2+75*d^3-9)/(75*d^2))<>0 then error "Order-ten parametrization" end if:
+ss:=9*t^2/25-3*a: ell:=a*t:
+yy:=(a-ss)/3:
+zz:=(ss^2-2*ss*a)/9+2*a*t^2/25:
+mm:=expand(-ss^2/3-2*(ss-K)*yy):
+pp:=expand(ss^3/27-zz*(ss-K)-2*ell^2/25):
+qq:=expand(ell*(-ss^2+ss*(ss-K)-2*ss*yy-3*mm-3*zz)/15):
+nn:=expand(ell*(ss-3*K)/5):
+pCov:=map(expand,[0,(X-K)/3,-3*ell/5,X*yy-mm,-2*ell*X/5-5*nn/3,
+   X*zz-3*pp,-7*qq-2*X*ell*ss/15-4*ell*X*yy/5,H]):
+qCov:=[-1,0,K,ell,mm,nn,pp,qq]:
+covered:=FocusSeptic(pCov,qCov,15,expand):
+ratioCov:=[seq(normal(covered[i]/covered[10]),i=11..15)]:
+if covered[1..9]<>[0$9] or expand(covered[10]-23936*a^6*t^5*X/32521959375)<>0 then error "Wrong order-ten divisor" end if:
+ratioCounts:=[seq(nops(expand(e)),e in ratioCov)]:
+if not andmap(type,ratioCov,polynom(rational,{a,t,X,K,H})) or ratioCounts<>[4,10,20,36,60] then error "Nonpolynomial quotient or support mismatch" end if:
+if {seq(expand(covered[j]-covered[10]*ratioCov[j-10]),j=11..15)}<>{0} then error "Quotient identity" end if:
+keptIndices:=select(j->allRemainders[j]<>0,[seq(j,j=1..15)]):
+if keptIndices<>[seq(j,j=1..15)] then error "Ordered basis indices" end if:
+[keptIndices,closed9,factor(covered[10]),ratioCounts,ratioCov[1]];
+
+# Group 9. A nontrivial Hamiltonian center and a quartic center
+
+# Section 3.2.2, attainment. Compute exact first derivatives in all fourteen directions
+# before any rank minor is extracted. Follow a line of order-ten foci to a specific
+# Hamiltonian center. At a separate quartic center compute the nine independent gradients.
+
+# First derivatives in all fourteen original coefficient directions.
+vec:=[A,B,C,D,F,G,H,V,K,L,M,N,P,Q]:
+DualJac:=proc(base)
+ local prJ,qrJ,jj,jfs,ds,i;
+ prJ:=[0,seq(base[i]+ep*h[i],i=1..7)]:
+ qrJ:=[-1,seq(base[i]+ep*h[i],i=8..14)]:
+ jfs:=FocusSeptic(prJ,qrJ,15,r->rem(expand(r),ep^2,ep)):
+ ds:=map(r->coeff(r,ep,1),jfs):
+ Matrix(15,14,(i,jj)->coeff(ds[i],h[jj],1))
+end proc:
+qExample:=[0,-3,1,0,12,-4,0,0,0,5,0,0,-4,0]:
+Jq:=DualJac(qExample):
+ranksQ:=[seq(LinearAlgebra:-Rank(Jq[1..j,..]),j=1..15)]:
+
+piv:=proc(U)
+ local ec,i,j,out;
+ ec:=LinearAlgebra:-ReducedRowEchelonForm(U):out:=[]:
+ for i to LinearAlgebra:-RowDimension(ec) do
+  for j to LinearAlgebra:-ColumnDimension(ec) do
+   if ec[i,j]<>0 then out:=[op(out),j];break end if
+  end do
+ end do:
+ out
+end proc:
+ri:=piv(LinearAlgebra:-Transpose(Jq)): ci:=piv(Jq):
+
+hamLine:=map(expand,subs({a=1,t=10/3,K=1,H=0},[op(2..8,pCov),op(2..8,qCov)])):
+lineCenter:=subs(X=0,hamLine):
+lineCols:=[8,2,4,5,6,10,11,13,14]:
+
+lineJ:=DualJac(hamLine):
+lineDet:=factor(LinearAlgebra:-Determinant(lineJ[1..9,lineCols])):
+
+
+quarticDet:=LinearAlgebra:-Determinant(Jq[ri,ci]):
+if ranksQ<>[1,2,3,4,5,6,7,8,9,9,9,9,9,9,9] or
+   ci<>[1,2,3,4,5,8,9,10,11] or quarticDet<>158329674399744/4130247976176787010921375 then error "Quartic center rank" end if:
+if expand(lineDet+281474976710656*X^3*(4*X-11)/731661038235789288623688817125)<>0 then error "Hamiltonian center unfolding" end if:
+if lineCenter<>[-1/3,-2,1/3,20/9,23/9,98/27,0,0,1,10/3,-1/3,-4/3,-23/27,-14/27] then error "Hamiltonian center coordinates" end if:
+[ranksQ,quarticDet,lineCenter,lineDet];
+
+# Group 10. Results
+
+# A successful run ends with PASS. Inspect keptIndices, ratioCov, closed9, lineDet and
+# quarticDet. For the chart identities in Section 3.2.2 run B03_SepticCyclicity.mw.
+# Section 3.2.2 proves the uniform upper bound.
+
+ok:=evalb(rawCounts[15]=54627 and nops(allRemainders)=15 and not member(0,allRemainders)
+    and orderedMembership=[false,false,false,false,false] and witnessCheck=true and nops(keptIndices)=15 and ratioCounts=[4,10,20,36,60] and quarticDet<>0 and lineDet<>0
+    and basisCharts=expectCharts and contradiction=4/5 and page161[9]=32/301599 and correctedDerivative=0 and {op(mechanismTests)}={0}
+    and {seq(op(row),row in branchChecks)}={0}):
+if not ok then error "Incomplete worksheet" end if:
+worksheetResult:="PASS":
+[worksheetResult,orderedMembership];
+printf("PASS B01\n"):

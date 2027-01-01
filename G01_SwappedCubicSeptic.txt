@@ -1,0 +1,793 @@
+#:: G01. Swapped cubic-septic family. Fourteen small limit cycles
+
+#:: Theorem 1.3(ii). Section 4.2. Appendices C and D. Run this worksheet from the first input
+#:: in Maple 2023. System (42). Parameter order: a, b, c, d, e, g, r0,...,r6, p. Groups 2 and
+#:: 5 certify three distinct order-fifteen foci. Groups 2 and 5 also verify the three projections into the reduced boxes of Appendix D.3.
+#:: Run G02 to certify all three reduced zeros and the rank-46 tests. The interval routines massJet and AIAverify use the rational
+#:: enclosures of Appendix D.1.
+#:: Group 6 links the two Jacobian tests and evaluates the three coefficient minors at the
+#:: projected midpoints.
+
+restart:
+
+#:: Group 1. Focus recurrence in fourteen parameters
+
+#:: Equations (27) and (48) and Appendix C.1. The integer ball [h,e] encloses (h plus or minus
+#:: e)/grid. The interval procedure jet evaluates each residual and optionally one derivative
+#:: column. The rational and polynomial procedures use the same normalized energy with H2=2
+#:: v^2. The symbolic version below also accepts a square-zero indeterminate th. Before
+#:: eliminating any parameters, verify the sixteen support sizes in Appendix C.1.
+
+grid := 10^130:
+BZero := [0,0]:
+BOne := [grid,0]:
+Bplus := proc(x,y) [x[1]+y[1],x[2]+y[2]] end proc:
+Bminus := proc(x) [-x[1],x[2]] end proc:
+Bscale := proc(x,k) [k*x[1],abs(k)*x[2]] end proc:
+Bmul := proc(x,y)
+    local q,rr,err;
+    if x=BZero or y=BZero then return BZero end if;
+    q:=iquo(x[1]*y[1],grid,'rr');
+    err:=abs(rr)+abs(x[1])*y[2]+abs(y[1])*x[2]+x[2]*y[2];
+    [q,iquo(err+grid-1,grid)]
+end proc:
+Bdiv := proc(x,k::posint)
+    local q,rr;
+    q:=iquo(x[1],k,'rr');
+    [q,iquo(abs(rr)+x[2]+k-1,k)]
+end proc:
+DZero:=[BZero,BZero]: DOne:=[BOne,BZero]:
+Dplus:=proc(x,y) [Bplus(x[1],y[1]),Bplus(x[2],y[2])] end proc:
+Dminus:=proc(x) [Bminus(x[1]),Bminus(x[2])] end proc:
+Dscale:=proc(x,k) [Bscale(x[1],k),Bscale(x[2],k)] end proc:
+Dmul:=proc(x,y)
+    if x=DZero or y=DZero then return DZero end if;
+    [Bmul(x[1],y[1]),Bplus(Bmul(x[2],y[1]),Bmul(x[1],y[2]))]
+end proc:
+Dcut:=proc(x,k) [Bminus(Bdiv(x[1],k)),Bminus(Bdiv(x[2],k))] end proc:
+# F stores the values and the specified column of the derivative in one pass.
+jet:=proc(box,col,m)
+    local v,p0,h,P,Q,k,n,i,j,l,old,idx,S,fields,H,F,B,L;
+    v:=[seq([box[i],`if`(i=col,BOne,BZero)],i=1..14)];
+    p0:=v[14]; h:=Dplus(DOne,Dminus(Dmul(p0,p0)));
+    fields:=[[[DZero,op(v[1..3])],[Dminus(DOne),op(v[4..6])]]];
+    for L in [v[7..13]] do
+        S:=[DZero,op(L),DZero];
+        P:=[seq(Dplus(Dmul(p0,S[i+1]),Dmul(h,S[i])),i=1..nops(S)-1)];
+        Q:=[seq(Dplus(S[i+1],Dminus(Dmul(p0,S[i]))),i=1..nops(S)-1)];
+        fields:=[op(fields),[P,Q]];
+    end do;
+    H:=table(); H[2]:=[DZero,DZero,Dscale(DOne,2)]; F:=[];
+    for n from 4 by 2 to 2*m+4 do
+        B:=Array(0..n,fill=DZero);
+        for l from 1 to 2 do
+            old:=n-(4*l-2);
+            if old<2 then next end if;
+            P,Q:=op(fields[l]);
+            for j from 0 to old do
+                for k from 0 to nops(P)-1 do
+                    idx:=j+k;
+                    if j<old then
+                        B[idx]:=Dplus(B[idx],Dscale(Dmul(P[k+1],H[old][j+1]),old-j));
+                    end if;
+                    if j>0 then
+                        B[idx-1]:=Dplus(B[idx-1],Dscale(Dmul(Q[k+1],H[old][j+1]),j));
+                    end if;
+                end do;
+            end do;
+        end do;
+        H[n]:=[seq(Dcut(B[j+1],n-j),j=0..n-1),DZero];
+        if n>=6 then F:=[op(F),B[0]] end if;
+    end do;
+    F
+end proc:
+
+# Accurate interval analysis. All decisions use integers or rationals.
+# In column j, [a,b,e] models (a+b*z[j]+R(z))/grid, ||R||_1 <= e.
+# Coordinates are normalized to [-1,1]. Products bound all omitted monomials.
+MZero:=[0,0,0]: MOne:=[grid,0,0]:
+Mplus:=proc(x,y) [x[1]+y[1],x[2]+y[2],x[3]+y[3]] end proc:
+Mminus:=proc(x) [-x[1],-x[2],x[3]] end proc:
+Mscale:=proc(x,k) [k*x[1],k*x[2],abs(k)*x[3]] end proc:
+Mmul:=proc(x,y)
+    local a,b,r0,r1,T;
+    if x=MZero or y=MZero then return MZero end if;
+    a:=iquo(x[1]*y[1],grid,'r0');
+    b:=iquo(x[1]*y[2]+x[2]*y[1],grid,'r1');
+    T:=abs(r0)+abs(r1)+abs(x[2]*y[2])+
+       (abs(x[1])+abs(x[2]))*y[3]+(abs(y[1])+abs(y[2])+y[3])*x[3];
+    [a,b,iquo(T+grid-1,grid)]
+end proc:
+Mdiv:=proc(x,k::posint)
+    local a,b,r0,r1;
+    a:=iquo(x[1],k,'r0'); b:=iquo(x[2],k,'r1');
+    [a,b,iquo(abs(r0)+abs(r1)+x[3]+k-1,k)]
+end proc:
+UZero:=[MZero,MZero]: UOne:=[MOne,MZero]:
+Uplus:=proc(x,y) [Mplus(x[1],y[1]),Mplus(x[2],y[2])] end proc:
+Uminus:=proc(x) [Mminus(x[1]),Mminus(x[2])] end proc:
+Uscale:=proc(x,k) [Mscale(x[1],k),Mscale(x[2],k)] end proc:
+Umul:=proc(x,y)
+    if x=UZero or y=UZero then return UZero end if;
+    [Mmul(x[1],y[1]),Mplus(Mmul(x[2],y[1]),Mmul(x[1],y[2]))]
+end proc:
+Ucut:=proc(x,k) [Mminus(Mdiv(x[1],k)),Mminus(Mdiv(x[2],k))] end proc:
+massJet:=proc(box,col,m)
+    local v,p0,h,P,Q,k,n,i,j,l,old,idx,S,fields,H,F,B,L;
+    v:=[seq([box[i],`if`(i=col,MOne,MZero)],i=1..14)];
+    p0:=v[14]; h:=Uplus(UOne,Uminus(Umul(p0,p0)));
+    fields:=[[[UZero,op(v[1..3])],[Uminus(UOne),op(v[4..6])]]];
+    for L in [v[7..13]] do
+        S:=[UZero,op(L),UZero];
+        P:=[seq(Uplus(Umul(p0,S[i+1]),Umul(h,S[i])),i=1..nops(S)-1)];
+        Q:=[seq(Uplus(S[i+1],Uminus(Umul(p0,S[i]))),i=1..nops(S)-1)];
+        fields:=[op(fields),[P,Q]];
+    end do;
+    H:=table(); H[2]:=[UZero,UZero,Uscale(UOne,2)]; F:=[];
+    for n from 4 by 2 to 2*m+4 do
+        B:=Array(0..n,fill=UZero);
+        for l from 1 to 2 do
+            old:=n-(4*l-2);
+            if old<2 then next end if;
+            P,Q:=op(fields[l]);
+            for j from 0 to old do
+                for k from 0 to nops(P)-1 do
+                    idx:=j+k;
+                    if j<old then
+                        B[idx]:=Uplus(B[idx],Uscale(Umul(P[k+1],H[old][j+1]),old-j));
+                    end if;
+                    if j>0 then
+                        B[idx-1]:=Uplus(B[idx-1],Uscale(Umul(Q[k+1],H[old][j+1]),j));
+                    end if;
+                end do;
+            end do;
+        end do;
+        H[n]:=[seq(Ucut(B[j+1],n-j),j=0..n-1),UZero];
+        if n>=6 then F:=[op(F),B[0]] end if;
+    end do;
+    F
+end proc:
+# Range of q times a nonconstant monomial. Any odd exponent permits either sign.
+monRange:=proc(q,exps)
+    if ormap(type,exps,odd) then return [-abs(q),abs(q)] end if;
+    [min(0,q),max(0,q)]
+end proc:
+if monRange(-1,[1,2])<>[-1,1] or monRange(-1,[2,2])<>[-1,0] then
+    error "AIA parity test failed"
+end if:
+# A face computation for A F. In the last row bound the unused focus quantity H.
+# seed=true adds the two affine slice equations used in the order-17 seed.
+# Exact nearest integer with ties to even, including negative entries.
+nearestEven:=proc(x::rational)
+    local q,r;
+    q:=floor(x); r:=2*(x-q);
+    if r>1 or (r=1 and irem(q,2)<>0) then return q+1 end if;
+    q
+end proc:
+if map(nearestEven,[-5/2,-3/2,-1/2,1/2,3/2,5/2])<>[-2,-2,0,0,2,2] then
+    error "AIA rounding convention"
+end if:
+AIAverify:=proc(mid,den,cols,h,goal,etaMax,thetaMax,seed)
+    local n,d,N,ctr,box,i,j,k,l,w,rows,point,ders,C,apx,prec,aa,bb,ee,xc,
+          lo,hi,bad,tau,eta,theta,margin,L,U,iv,G,diag,faces;
+    n:=nops(cols); d:=nops(mid); N:=ifelse(seed,17,n+1);
+    if not type(grid*h,posint) or not type(grid/den,posint)
+       or nops({op(cols)})<>n or min(op(cols))<1 or max(op(cols))>d then
+       error "Invalid normalized cube"
+    end if;
+    ctr:=[seq([mid[i]*(grid/den),0],i=1..d)];
+    point:=[seq(w[1],w in jet(ctr,0,N))];
+    if seed then
+        point:=[op(1..16,point),[2*ctr[1][1]+ctr[7][1]+grid,0],
+                [ctr[11][1]-grid/1000,0],point[17]];
+    end if;
+    ders:=table(); C:=Matrix(n,n);
+    for j to n do
+        l:=cols[j];
+        box:=[seq(ifelse(k=l,[ctr[k][1],grid*h,0],
+                [ctr[k][1],0,ifelse(member(k,cols),grid*h,0)]),k=1..d)];
+        rows:=[seq(w[2],w in massJet(box,l,N))];
+        if seed then
+            rows:=[op(1..16,rows),Mscale(MOne,ifelse(l=1,2,ifelse(l=7,1,0))),
+                   ifelse(l=11,MOne,MZero),rows[17]];
+        end if;
+        for i to n+1 do
+            ders[i,j]:=rows[i];
+            if i<=n then C[i,j]:=rows[i][1]/grid end if;
+        end do;
+    end do;
+    # Appendix D.1. Invert the rational midpoint Jacobian before grid rounding.
+    apx:=LinearAlgebra:-MatrixInverse(C);
+    prec:=Matrix(n,n,(i,j)->nearestEven(grid*apx[i,j]));
+    G:=grid^2; eta:=0; theta:=0; margin:=1; faces:=0;
+    for i to n+1 do
+        if i<=n then
+            xc:=add(prec[i,k]*point[k][1],k=1..n);
+            bad:=add(abs(prec[i,k])*point[k][2],k=1..n);
+            eta:=max(eta,abs(xc)+bad);
+        else
+            xc:=grid*point[i][1]; bad:=grid*point[i][2];
+        end if;
+        lo:=xc-bad; hi:=xc+bad; tau:=0; diag:=0;
+        for j to n do
+            if i<=n then
+                aa:=add(prec[i,k]*ders[k,j][1],k=1..n);
+                bb:=add(prec[i,k]*ders[k,j][2],k=1..n);
+                ee:=add(abs(prec[i,k])*ders[k,j][3],k=1..n);
+                tau:=tau+abs(aa-ifelse(i=j,G,0))+abs(bb)+ee;
+            else
+                aa:=grid*ders[i,j][1]; bb:=grid*ders[i,j][2]; ee:=grid*ders[i,j][3];
+            end if;
+            # Integrate the gradient on the segment. On face i the diagonal
+            # square is 1, and its linear term has the fixed sign of the face.
+            if i=j then
+                diag:=h*aa;
+                lo:=lo+h*(bb/2-ee); hi:=hi+h*(bb/2+ee);
+            else
+                L:=monRange(aa,[1]); U:=monRange(bb/2,[2]);
+                lo:=lo+h*(L[1]+U[1]-ee); hi:=hi+h*(L[2]+U[2]+ee);
+            end if;
+        end do;
+        if i<=n then
+            if lo+diag<=0 or hi-diag>=0 then error "Wrong face signs",i end if;
+            faces:=faces+2; margin:=min(margin,(lo+diag)/(h*G),(diag-hi)/(h*G));
+            theta:=max(theta,tau);
+        else
+            iv:=[lo/G,hi/G];
+        end if;
+    end do;
+    eta:=eta/G; theta:=theta/G;
+    if not evalb(eta<etaMax and theta<thetaMax and theta<1
+         and goal[1]<iv[1] and iv[2]<goal[2] and goal[1]*goal[2]>0
+         and margin>99/100 and faces=2*n) then
+        error "AIA bounds failed",N,evalf([eta,theta,margin,iv])
+    end if;
+    printf("AIA PASS order %d, %d faces. Margin > 99/100, defect < %a, row bound < %a, H strictly between %a and %a.\n",
+           N,faces,etaMax,thetaMax,goal[1],goal[2]);
+    printf("Rounded diagnostics only: margin %.10g, defect %.6g, row bound %.6g.\n",
+           evalf(margin),evalf(eta),evalf(theta));
+    [eta,theta,iv,margin]
+end proc:
+
+# Homogeneous coefficient recurrence, with zero quintic part.
+focus:=proc(A3,B3,A7,B7,order,mode)
+local P,Q,H,T,r,coefH,c,d,s,e,i,k,j,w,answers;
+P:=table([3=A3,7=A7]);Q:=table([3=B3,7=B7]);
+coefH:=proc(d,j)
+option remember;
+local z;
+if j<0 or j>d or d<2 then return 0 end if;
+if d=2 then if j=2 then return 2 else return 0 end if end if;
+if j=d then return 0 end if;
+if mode=major then return r(d,j+1)/(d-j) else return expand(-r(d,j+1)/(d-j)) end if
+end proc;
+r:=proc(d,j)
+option remember;
+local s,e,k,q,val;
+val:=0;
+for s in [3,7] do
+ e:=d-s+1;
+ if e>=2 then
+ for k from 0 to s do
+ q:=j-k;
+ if q>=0 and q<e and P[s][k+1]<>0 then val:=val+(e-q)*P[s][k+1]*coefH(e,q) end if;
+ if q+1>0 and q+1<=e and Q[s][k+1]<>0 then val:=val+(q+1)*Q[s][k+1]*coefH(e,q+1) end if;
+ end do;end if;
+end do;if mode=jet then return rem(expand(val),th^2,th) else return expand(val) end if
+end proc;
+answers:=[seq(r(2*d+4,0),d=1..order)];return answers
+end proc:
+
+symbolicFocus:=proc(A,m)
+    local x,y,j,n,R,P,Q,Yp,Yq,Cn,B,H,F,p;
+    p:=A[14];
+    P:=A[1]*x^2*y+A[2]*x*y^2+A[3]*y^3;
+    Q:=-x^3+A[4]*x^2*y+A[5]*x*y^2+A[6]*y^3;
+    R:=add(A[7+j]*x^(6-j)*y^j,j=0..6);
+    Yp:=p*x+(1-p^2)*y; Yq:=x-p*y;
+    H:=table(); H[-2]:=0; H[0]:=0; H[2]:=2*y^2; F:=[];
+    for n from 4 by 2 to 2*m+4 do
+        B:=expand(P*diff(H[n-2],x)+Q*diff(H[n-2],y)
+            +R*(Yp*diff(H[n-6],x)+Yq*diff(H[n-6],y)));
+        Cn:=coeff(coeff(B,y,0),x,n);
+        H[n]:=add(-coeff(coeff(B,y,j),x,n-j)*y^(j-1)*x^(n-j+1)/(n-j+1),j=1..n);
+        if n>=6 then F:=[op(F),Cn] end if;
+    end do;
+    F
+end proc:
+
+curveAt:=proc(vp)
+    local s,j,R,u,v,K;
+    s:=vp^2-1; K:=(u-vp*v)^2-v^2;
+    R:=expand(-4*s*u^2*K^2);
+    [-2*(vp^2+1),3*vp*s,-s^2,0,2*s,-vp*s,
+      seq(coeff(coeff(R,v,j),u,6-j),j=0..6),vp]
+end proc:
+focusJet:=proc(V,m,mode)
+    local R,Z,p,i,P,Q;
+    p:=V[14]; R:=[op(V[7..13]),0]; Z:=[0,op(V[7..13])];
+    P:=[seq(expand(p*R[i]+(1-p^2)*Z[i]),i=1..8)];
+    Q:=[seq(expand(R[i]-p*Z[i]),i=1..8)];
+    focus([0,op(V[1..3])],[-1,op(V[4..6])],P,Q,m,mode)
+end proc:
+
+# Appendix C.1. Count the monomials before any pivot substitution.
+checkSupport42:=proc()
+ local j,a,b,c,d,e,g,r,p,f,counts;
+ f:=focusJet([a,b,c,d,e,g,seq(r[j],j=0..6),p],16,'exact');
+ counts:=[seq(`if`(type(f[j],`+`),nops(f[j]),1),j=1..16)];
+ if counts<>[1,4,13,39,106,262,608,1330,2773,5541,10672,19872,35924,63217,108573,182366] then error "C.1 support sizes %1",counts end if;
+ printf("PASS C.1: support sizes for f1 through f16: %a.\n",counts)
+end proc:
+checkSupport42():
+
+#:: Group 2. Full-coordinate isolation of the first two order-fifteen foci
+
+#:: Section 4.2.2 and Appendix D.2(ii). The three sequences of exact Newton corrections
+#:: recover all integer midpoints at scale 10^62 from the tabulated seeds. This group treats
+#:: boxes I and II. Group 5 treats box III. The radius in all fourteen directions is 10^(-49).
+#:: The rational inverse is rounded exactly as in Appendix D.1. The subsequent integer or
+#:: rational inequalities prove existence, uniqueness, full rank and strict enclosure of f15.
+#:: On the face z_i = +1 or -1 fix z_i^2 = 1. Bound z_j^2 in [0,1] for j different from i. For
+#:: f15 use [0,1] for every square on the full cube.
+
+# Appendix D.2(ii). Three exact Newton corrections to the 16-digit seeds.
+# Each coordinate is truncated toward zero on the 10^(-62) grid.
+# The displayed midpoints are checked as integers before any interval test.
+restore42:=proc(seed,target,label)
+ local x,j,i,k,ff,dx,JJac,delta0,val,xx;
+ x:=[seq(seed[i]/10^16,i=1..14)];
+ for k to 3 do
+   JJac:=Matrix(14,14);
+   for j to 14 do
+     ff:=focusJet(subsop(j=x[j]+th,x),14,'jet');
+     if j=1 then val:=Vector(14,i->coeff(ff[i],th,0)) end if;
+     for i to 14 do JJac[i,j]:=coeff(ff[i],th,1) end do
+   end do;
+   dx:=LinearAlgebra:-LinearSolve(JJac,val);
+   xx:=[seq(trunc(10^62*(x[i]-dx[i])),i=1..14)];
+   x:=[seq(xx[i]/10^62,i=1..14)];
+ end do;
+ if xx<>target then error "D.2(ii) midpoint mismatch for box %1",label end if;
+ printf("PASS D.2(ii) %s. All 14 midpoint coordinates recovered exactly.\n",label)
+end proc:
+seedI:=[-5181263437163521,-6306554528333881,7626455569694108,0,
+6267784534048565,2102184842777960,-8965743364498504,-277412587286210,
+6509355239541771,59113883514077,-6304659791781567,4996773182183054,
+1549846806434841,33349353880721]:
+seedII:=[-3331207911421536,-9024036840299088,7224780709448853,0,
+1769683176994076,3008012280099696,-5250131774536591,3525234328576540,
+9285749382759942,-5549175793207400,-9576822047204623,4502371847258383,
+2380923804355524,820873749541057]:
+seedIII:=[4928381920544437,-1617570360754680,18789168244148663,0,
+-6088535248832904,539190120251560,-10666734032534606,4877012059753398,
+25508519268244266,-9137833200900446,-27918650340045591,4442452518131632,
+1775482118403809,742480219771987]:
+
+higherBox:=proc(mid,cols,goal)
+    AIAverify(mid,10^62,cols,10^(-49),goal,10^(-59),10^(-8),false)
+end proc:
+m1:=[
+-51812634371635210055951328418809389622063881734791326066135839,
+-63065545283338812794799130787348579029997051641617498180186084,
+76264555696941081054238898531054321515666321895646138571696307,
+0,
+62677845340485648299270367171907879759820353130791527476145681,
+21021848427779604264933043595782859676665683880539166060062028,
+-89657433644985040950594211234642152178821288914544910631465860,
+-2774125872862104985032566789617097392793022909137177743244517,
+65093552395417705834595421473463316253147454357964942779434451,
+591138835140765859367830952036779654758933327531837036906939,
+-63046597917815673110350794977016886023935404748074212456748765,
+49967731821830539863245415896770046690336343715238673497440079,
+15498468064348414651994821258739077989443282224352539841348799,
+333493538807213806763326197319408688237474319685372364088250]:
+m2:=[
+-33312079114215363404058934298472523483087270129541176419256730,
+-90240368402990876971343301689917385323806711889251312081853552,
+72247807094488533342083280810804053173649461646578408913032564,
+0,
+17696831769940764759233772504201278712482318449171180284614115,
+30080122800996958990447767229972461774602237296417104027284517,
+-52501317745365910254405062313034355557336233706052356269369564,
+35252343285765396556422616231998106642158040653371363571595454,
+92857493827599423727263622094655595899293404666895289934943512,
+-55491757932073995566544804465067817981395711036547767215353815,
+-95768220472046230030214521723066702980103312345006705492780488,
+45023718472583833988113162918507484576888097857548936498550915,
+23809238043555243120226066120947555434667828220201451076736101,
+8208737495410568948315743601066574783063759460311021135153606]:
+restore42(seedI,m1,"I"):
+restore42(seedII,m2,"II"):
+boxI:=higherBox(m1,[$1..14],[-1679/10^6,-1678/10^6]):
+boxII:=higherBox(m2,[$1..14],[-665/10^6,-664/10^6]):
+printf("PASS: two simple order-fifteen foci, both strict sign intervals verified.\n"):
+
+orig23:=[
+[-51812634371635210055951,76264555696941081054239,62677845340485648299270,21021848427779604264933,333493538807213806763,-89657433644985040950594,65093552395417705834595,-63046597917815673110351],
+[-33312079114215363404059,72247807094488533342083,17696831769940764759234,30080122800996958990448,8208737495410568948316,-52501317745365910254405,92857493827599423727264,-95768220472046230030215],
+[49283819205444369842507,187891682441486625631304,-60885352488329044986806,5391901202515600319734,7424802197719870597475,-106667340325346060414424,255085192682442663289925,-279186503400455913410222]]:
+checkProjection:=proc(mid62,mid23,label)
+    local qcols,j,gap;
+    qcols:=[1,3,5,6,14,7,9,11];
+    if mid23[5]/10^23<=10^(-19) then error "D.3 nonpositive shear in box %1",label end if;
+    for j to 8 do
+        gap:=abs(mid62[qcols[j]]/10^62-mid23[j]/10^23);
+        if 2*gap>=10^(-23) then error "D.3 rounding failed at %1, entry %2",label,j end if;
+        if gap+10^(-49)>=10^(-19) then error "D.3 containment failed at %1, entry %2",label,j end if;
+    end do;
+    printf("PASS D.3 %s. All eight coordinates round correctly, the full box projects inside its reduced box and p is positive.\n",label)
+end proc:
+checkProjection(m1,orig23[1],"I"):
+checkProjection(m2,orig23[2],"II"):
+
+#:: Group 3. Center families, transverse minors and the unfolding
+
+#:: Sections 4.2.1 and 4.2.2, Proposition 4.2, Appendices C.2 and C.3. Verify the Hamiltonian,
+#:: the DHE multiplier and the endpoint integral. On the deformed Darboux curve check the
+#:: quadratic factors, first integral, integrating factor and principal part. For the
+#:: normalization at delta=1 see F01, Group 3. Check the three transverse minors and the
+#:: fourteen simple positive roots.
+
+Rc:=-4*(p^2-1)*u^2*((u-p*v)^2-v^2)^2:
+V0:=1-4*u^2*(1+(p^2-1)*((u-p*v)^2-v^2)):
+av:=curveAt(p):
+U:=v+av[1]*u^2*v+av[2]*u*v^2+av[3]*v^3+(p*u+(1-p^2)*v)*Rc:
+W:=-u^3+av[4]*u^2*v+av[5]*u*v^2+av[6]*v^3+(u-p*v)*Rc:
+if expand(U*diff(V0,u)+W*diff(V0,v)-V0*(diff(U,u)+diff(W,v)))<>0 then error "Rational inverse density failed" end if:
+D0:=1-7*T/6+T^3/6: E0:=(1-T)^2/(1-T/2)^2*sqrt((1-T)/(1+T/3)):
+if simplify(diff(E0,T)/E0+(5/3)/D0)<>0 then error "DHE multiplier failed" end if:
+H0:=v^2/2-u^2/8-log(1-4*u^2)/32:
+if normal(diff(H0,u)*(1-4*u^2)*v-diff(H0,v)*u^3)<>0 then error "Endpoint integral failed" end if:
+bb:=expand(mul(w-j,j=1..14)):
+for j to 14 do
+    if subs(w=j,bb)<>0 or subs(w=j,diff(bb,w))=0 then error "Unfolding polynomial failed" end if:
+end do:
+printf("PASS: rational density on Theta, DHE multiplier, endpoint first integral and fourteen positive simple roots.\n"):
+
+# Quadratic factors on Theta. The parameter dl adds -dl*K*V*Yp.
+# At dl=1 only the swapped quintic survives. The final shear is p/(1+dl).
+checkDarboux42:=proc()
+ local p,s,u,v,k,dl,A,B,V,D1,D2,P,Q,H,Y1,Y2,al,be,f,act,t,jet,p0,z,G,hp,hq,hR,ca,cg,ct,dH,a3;
+ s:=p^2-1; k:=(u-p*v)^2-v^2;
+ Y1:=p*u-s*v; Y2:=u-p*v;
+ A:=1-2*u^2+2*u*Y1; B:=1-2*u^2-2*u*Y1;
+ V:=1-4*u^2*(1+s*k);
+ if expand(A*B-V)<>0 then error "Factorization" end if;
+ D1:=v-2*(p^2+1)*u^2*v+3*p*s*u*v^2-s^2*v^3;
+ D2:=-u^3+2*s*u*v^2-p*s*v^3;
+ P:=D1+Y1*(-4*s*u^2*k^2-dl*k*V); Q:=D2+Y2*(-4*s*u^2*k^2-dl*k*V);
+ al:=1/(8*(p-1)^2); be:=1/(8*(p+1)^2);
+ f:=k/(2*s)+(dl-1)*k^2/4;
+ H:=f-al*ln(A)-be*ln(B);
+ if normal(V*diff(H,u)+Q)<>0 or normal(V*diff(H,v)-P)<>0 then error "Darboux primitive" end if;
+ act:=z->P*diff(z,u)+Q*diff(z,v);
+ if expand(act(V)-V*(diff(P,u)+diff(Q,v)))<>0 then error "Density" end if;
+ jet:=convert(taylor(subs({u=t*u,v=t^2*v},H),t,5),polynom);
+ if normal(jet-t^4*(v^2/2+(1+dl)*u^4/4))<>0 then error "Weighted principal part" end if;
+ if expand(subs(v=0,coeff(expand(subs({u=t*u,v=t*v},Q)),t,3))+(1+dl)*u^3)<>0 or
+    expand(subs(v=0,coeff(expand(subs({u=t*u,v=t*v},P-p*Q)),t,3))-p*u^3)<>0 then error "Normalization" end if;
+ if expand(-4*s*u^2*k^2-dl*k*V-(-dl*k+4*dl*u^2*k+4*s*(dl-1)*u^2*k^2))<>0 then error "Degrees" end if;
+ if expand(Y1*subs(v=-v,Y2)+Y2*subs(v=-v,Y1)-2*p*(u^2-s*v^2))<>0 then error "Reflection directions" end if;
+ for p0 in [-1,1] do
+   G:=v^2/2-u^2/8-ln(1-4*u^2)/32;
+   if normal(subs({p=p0,dl=0},act(G)))<>0 then error "Endpoint" end if
+ end do;
+ # Section 4.2.1. Polynomial Hamiltonian on the Hamiltonian locus.
+ hR:=ct*k^3;
+ hp:=v+ca*u^2*v-3*cg*u*v^2+a3*v^3+Y1*hR;
+ hq:=-u^3-ca*u*v^2+cg*v^3+Y2*hR;
+ dH:=v^2/2+u^4/4+ca*u^2*v^2/2-cg*u*v^3+a3*v^4/4-ct*k^4/8;
+ if expand(diff(dH,v)-hp)<>0 or expand(diff(dH,u)+hq)<>0 then error "Hamiltonian gradient" end if;
+ printf("PASS C.2: general deformation, first integral, principal part, Hamiltonian gradient and shear.\n")
+end proc:
+checkDarboux42():
+
+v0:=[-7/6,0,0,0,5/3,0,1/6,0,0,0,0,0,0,0]:
+dirs:=[4,2,6,8,10,12,14]:
+Jtr:=Matrix(7,7):
+for j to 7 do
+    probe:=subsop(dirs[j]=v0[dirs[j]]+tau,v0):
+    Fprobe:=symbolicFocus(probe,7):
+    for i to 7 do Jtr[i,j]:=coeff(Fprobe[i],tau,1) end do:
+    if map(h->subs(tau=0,h),Fprobe)<>[0$7] then error "Center base failed" end if:
+end do:
+minorTR:=LinearAlgebra:-Determinant(Jtr):
+if minorTR<>-867917824/147496474125 then error "Nonzero transverse minor required" end if:
+printf("PASS: exact transverse determinant at the DHE reflection center = %a.\n",minorTR):
+
+checkMinor:=proc(vv,dirs,m)
+ local j,i,F,A,w;
+ A:=Matrix(m,m);
+ for j to m do
+    F:=focusJet(subsop(dirs[j]=vv[dirs[j]]+th,vv),m,'jet');
+    for i to m do A[i,j]:=coeff(F[i],th,1) end do;
+    if map(h->subs(th=0,h),F)<>[0$m] then error "Center base failed" end if;
+ end do;
+ LinearAlgebra:-Determinant(A)
+end proc:
+K2:=(u-2*v)^2-v^2:
+vH:=[1,-3,2,0,-1,1,seq(coeff(coeff(expand(K2^3),v,j),u,6-j),j=0..6),2]:
+# Translate the saved minors to the worksheet order, which places p last.
+hminor:=checkMinor(vH,[1,2,4,14,7,8,9,10,11],9):
+vR:=[1,0,2,0,3,0,1,0,3,0,-2,0,1,0]:
+rminor:=checkMinor(vR,[2,4,6,14,8,10,12],7):
+if (hminor mod 1009)<>196 or (rminor mod 1009)<>842 then error "H/R minors failed" end if:
+printf("PASS: Hamiltonian and reflection center minors modulo 1009 = 196 and 842.\n"):
+
+#:: Group 4. Transverse rank along the Darboux curve
+
+#:: Section 4.2.1 and Appendix C.3. Work at fixed p and differentiate in the other thirteen
+#:: coordinates. Polynomial interpolation proposes the two cofactors. Verification at more
+#:: nodes than the proven degree bound gives exact identities. The Sturm tests identify all
+#:: exceptional positive squared parameters.
+
+Vcurve:=curveAt(p):
+Jcurve:=Matrix(14,13):
+for j to 13 do
+    jj:=focusJet(subsop(j=Vcurve[j]+th,Vcurve),14,'jet'):
+    for i to 14 do
+        if subs(th=0,jj[i])<>0 then error "Nonzero center value" end if:
+        Jcurve[i,j]:=coeff(jj[i],th,1):
+    end do:
+end do:
+# Clear constant row denominators. This changes both minors only by nonzero rational factors.
+for i to 14 do
+    denomrow:=ilcm(seq(denom(normal(Jcurve[i,j])),j=1..13)):
+    for j to 13 do Jcurve[i,j]:=expand(denomrow*Jcurve[i,j]) end do:
+end do:
+rf:=p^7*(p^2-1)^16*(p^2+1)^2*(9*p^4+14*p^2+9):
+rn:=n->subs(p=n,rf):
+rd:=[seq(max(seq(degree(Jcurve[i,j],p),j=1..13)),i=1..14)]:
+bound:=max(add(rd[i],i=1..12)+max(rd[13],rd[14]), degree(rf,p)+30):
+detpair:=proc(n)
+ local A,B,i; option remember;
+ A:=map(h->eval(h,p=n),Jcurve);
+ [LinearAlgebra:-Determinant(A[1..13,1..13]),
+  LinearAlgebra:-Determinant(A[[seq(i,i=1..12),14],1..13])]
+end proc:
+for j to 2 do
+    k:=13+j;
+    pts:=[seq(n^2,n=2..k+2)];
+    vals:=[seq(detpair(n)[j]/rn(n),n=2..k+2)];
+    pol[j]:=interp(pts,vals,t);
+    if degree(pol[j],t)<>k then error "Degree of residual minor" end if:
+end do:
+# A polynomial of degree at most bound vanishing at bound+1 distinct nodes is zero.
+for n from 2 to bound+2 do
+    dm:=detpair(n);
+    for j to 2 do
+        if dm[j]<>rn(n)*subs(t=n^2,pol[j]) then error "Polynomial identity failed",n,j end if:
+    end do:
+end do:
+P13:=normal(pol[1]/lcoeff(pol[1],t)): P14:=normal(pol[2]/lcoeff(pol[2],t)):
+if gcd(P13,P14)<>1 or gcd(P13,diff(P13,t))<>1 then error "Coprimality failed" end if:
+if degree(P13,t)<>14 or degree(P14,t)<>15 then error "Transverse cofactor degrees" end if:
+# Appendix C.3. Compute the sign variations of the exact Sturm chain.
+checkVariations:=proc(poly,t)
+ local ch,r,vals,at,signs,changes,i;
+ ch:=[poly,diff(poly,t)];
+ while degree(ch[-1],t)>0 do
+   r:=-rem(ch[-2],ch[-1],t);
+   if r=0 then error "Repeated root of P13" end if;
+   ch:=[op(ch),r/abs(lcoeff(r,t))]
+ end do;
+ vals:=[];
+ for at in [0,1/10,1/5,2,11/5,35,36,infinity] do
+   if at=infinity then signs:=map(q->signum(lcoeff(q,t)),ch)
+   else signs:=remove(q->evalb(q=0),map(q->signum(subs(t=at,q)),ch)) end if;
+   changes:=nops(select(q->evalb(q<0),[seq(signs[i-1]*signs[i],i=2..nops(signs))]));
+   vals:=[op(vals),changes]
+ end do;
+ if vals<>[8,8,7,7,6,6,5,5] then error "C.3 Sturm variations %1",vals end if;
+ printf("PASS C.3: Sturm variations %a.\n",vals)
+end proc:
+checkVariations(P13,t):
+bins:=[[1/10,1/5],[2,11/5],[35,36]]:
+if sturm(P13,t,0,infinity)<>3 or [seq(sturm(P13,t,w[1],w[2]),w in bins)]<>[1,1,1] then error "Sturm isolation failed" end if:
+printf("PASS: exact polynomial identities for both transverse minors (%d nodes), degrees 14 and 15, three simple positive exceptional squared parameters.\n",bound+1):
+
+#:: Group 5. Exceptional fibers, a third focus and the support of the equations
+
+#:: Appendix C.3. The six tests at p=0 are supplemental. Each listed cubic tuple allows all
+#:: seven septic coefficients. For each of those six tuples, three reduced equations generate
+#:: the unit ideal after seven eliminations. At p=+1 and -1, with the cubic of Theta at those
+#:: endpoints, three saturation tests prove that the only simultaneous zero through f15 is
+#:: R=0. These fixed-fiber tests do not constrain every nearby unfolding. For Appendix D.3
+#:: this group checks the untruncated degrees and the dimensions of the coefficient matrix M.
+#:: The companion worksheet G02 checks the three reduced boxes and all three interval
+#:: rank certificates in Appendix D.3.
+
+screen:=proc(par)
+ local a,c,e,g,R,P,Q,ff,m,rr,rv,val,res,gb,J,q,j,pol,sub0,nv,k;
+ a,c,e,g:=op(par);
+ R:=[X,r1,Y,r3,r4,r5,r6];
+ P:=[0,a,-3*g,c]; Q:=[-1,0,e,g];
+ for m from 3 to 7 do
+   rv:=[r1,r3,r5,r4,r6][m-2];
+   val:=expand(focus(P,Q,[0,op(R)],[op(R),0],m,'exact')[m]);
+   if degree(val,rv)<>1 or not type(coeff(val,rv,1),rational) then error "Unexpected pivot" end if;
+   R:=subs(rv=expand(-subs(rv=0,val)/coeff(val,rv,1)),R);
+ end do;
+ pol:=focus(P,Q,[0,op(R)],[op(R),0],10,'exact')[8..10];
+ gb:=Groebner:-Basis(pol,tdeg(X,Y));
+ if gb<>[1] then error "Surviving endpoint system",par,gb
+ else printf("PASS: fixed cubic base %a at p=0, no common zero through f10.\n",par) end if;
+end proc:
+for par in [[0,0,1,1],[1,0,1,1],[-2,-1,-2,1],[-2,-1,-2,1/4],[-1/2,3/4,5/8,1/5],[-1/3,7/10,1/6,3/10]] do screen(par) end do:
+
+endfiber:=proc(pv)
+    local k,m,vars,R,field,allf,val,slope,F,gb,sl,j,ideals;
+    vars:=[r1,r3,r5,r6]; R:=[X,r1,Y,r3,Z,r5,r6];
+    field:=[-4,0,0,0,0,0,op(R),pv];
+    for m from 3 to 6 do
+        val:=focusJet(field,m,'exact')[m]; k:=vars[m-2];
+        slope:=coeff(val,k,1);
+        if degree(val,k)<>1 or not type(slope,rational) then error "Unexpected slope" end if;
+        field:=subs(k=expand(-subs(k=0,val)/slope),field);
+    end do;
+    allf:=focusJet(field,16,'exact');
+    if allf[1..6]<>[0$6] then error "Pivot discrepancy" end if;
+    F:=allf[7..15];
+    gb:=Groebner:-Basis(F,tdeg(X,Y,Z));
+    ideals:=[seq(evalb(Groebner:-Basis([op(gb),1-zeta*j],tdeg(zeta,X,Y,Z))=[1]),j in [X,Y,Z])];
+    printf("At p=%a, endpoint cubic: three saturated unit-ideal tests = %a, f16 remainder zero = %a.\n",pv,ideals,evalb(Groebner:-NormalForm(allf[16],gb,tdeg(X,Y,Z))=0));
+    if ideals<>[true,true,true] or Groebner:-NormalForm(allf[16],gb,tdeg(X,Y,Z))<>0 then error "Endpoint ideal failed" end if;
+end proc:
+endfiber(1): endfiber(-1):
+
+#:: Appendix D.2(ii). Continuing the zeros of f1 through f13 leads to one further zero of f14.
+#:: Its interval for f15 certifies order fifteen independently of the numerical search. The
+#:: third projection uses the same eight coordinates and rounding rule as boxes I and II.
+
+midExtra:=[
+49283819205444369842506886592654488160554466841601150930043061,
+-16175703607546800959201176173470718691736907758491277998122506,
+187891682441486625631303833768100508512633559744181315800056478,
+0,
+-60885352488329044986805899405405497432463704152483266842881097,
+5391901202515600319733725391156906230578969252830425999374168,
+-106667340325346060414424356845928523830260282486254177390529010,
+48770120597533981173843948592750123390087510239807489068814474,
+255085192682442663289924669969998131033506737578582087357903584,
+-91378332009004461218480041823022961783743489745283527697136873,
+-279186503400455913410222191654225152415303432722202903382309009,
+44424525181316315383266465728898751472144167243740025817629989,
+17754821184038087319942378879921438715653827130379439075859822,
+7424802197719870597475153405045258462426804203509423506881463]:
+restore42(seedIII,midExtra,"III"):
+extraBox:=higherBox(midExtra,[$1..14],[-1226/10^6,-1225/10^6]):
+checkProjection(midExtra,orig23[3],"III"):
+# AIAverify used all fourteen variables for each of the three cubes.
+# The disjoint a-projections independently distinguish the three parameters.
+if not (m1[1]+2*10^13<m2[1] and m2[1]+2*10^13<midExtra[1]) then
+   error "The full cubes are not separated in a"
+end if:
+printf("PASS: three distinct order-fifteen foci with full rank and f15 negative. The third is certified by Group 5.\n"):
+# No truncation or specialization of the five base parameters.
+# p is invertible. Clear only powers of p and scalar denominators.
+supportG:=proc()
+ local a,c,e,g,p,X,Y,Z,t,i,k,j,d,u,r,ff,ww,xx,pp,qq,tmp,sl,ids,cols,rows,mon;
+ r:=[0,X,0,Y,0,Z,0,0,0];
+ sl:=[4/7,4/15,20/77,-8*p/13]; ids:=[3,5,7,8];
+ for i from 3 to 7 do
+    pp:=[seq(p*r[j+2]+(1-p^2)*r[j+1],j=0..7)];
+    qq:=[seq(r[j+2]-p*r[j+1],j=0..7)];
+    ff:=focus([0,a,-3*g,c],[-1,0,e,g],pp,qq,ifelse(i=7,15,i),'exact');
+    if i<7 then r[ids[i-2]]:=expand(-ff[i]/sl[i-2]) end if
+ end do;
+ if ff[1..6]<>[0$6] then error "Six pivots on the reduced graph" end if;
+ ww:=[seq(degree(subs({X=t^2*X,Y=t^3*Y,Z=t^4*Z},ff[i]),t),i=7..15)];
+ xx:=[seq(degree(subs({Y=0,Z=0},ff[i]),X),i=7..15)];
+ if ww<>[6,7,8,9,10,11,12,13,14] or xx<>[2,3,3,4,4,5,5,5,6] then error "D.3 untruncated degrees" end if;
+ mon:=proc(n) local jj,kk,num;num:=0;for kk from 0 to iquo(n,4) do for jj from 0 to iquo(n-4*kk,3) do num:=num+1+iquo(n-4*kk-3*jj,2) end do end do;num end proc;
+ cols:=mon(14)-1; rows:=add(mon(15-i),i=7..15);
+ if cols<>46 or rows<>53 then error "D.3 matrix dimensions" end if;
+ printf("PASS: untruncated degrees %a, pure X degrees %a, %d rows by %d columns.\n",ww,xx,rows,cols)
+end proc:
+supportG():
+
+#:: Group 6. Projection, pivot determinant and coefficient minors
+
+#:: In the column order (d,b,r1,r3,r5,r6,q), let the derivative of (f1,...,f14) have blocks A,B
+#:: above C,D. On Z6 the triangular pivot block A is invertible. Implicit differentiation gives
+#:: the graph derivative -A^(-1)B in the eliminated coordinates. The reduced Jacobian is D-C
+#:: A^(-1)B. Its rank at each projected zero is 14-6=8 by block elimination. Projection
+#:: containment and uniqueness on the reduced cube identify this zero with the one certified by
+#:: G02.
+
+checkGraphRanks:=proc()
+ local a,b,c,d,e,g,p,x,y,z,r1,r3,r5,r6,vars,ids,i,j,pp,ff,block,sl,
+       qcols,detcoef,labels,mids,cert,lo,gap;
+ vars:=[a,b,c,d,e,g,x,r1,y,r3,z,r5,r6,p];
+ ids:=[4,2,8,10,12,13]; qcols:=[1,3,5,6,14,7,9,11];
+ if sort([op(ids),op(qcols)])<>[$1..14] then error "D.3 parameter order" end if;
+ ff:=focusJet(vars,6,'exact');
+ block:=Matrix(6,6,(i,j)->diff(ff[i],vars[ids[j]]));
+ sl:=[4/3,4/5,4/7,4/15,20/77,-8*p/13-392*d/585];
+ for i to 6 do
+     if block[i,i]<>sl[i] then error "D.3 pivot slope %1",i end if;
+     for j from i+1 to 6 do
+         if block[i,j]<>0 then error "D.3 upper entry %1,%2",i,j end if;
+     end do;
+ end do;
+ # On Z6 the first equation forces d=0. Only now restrict the derivative.
+ if ff[1]<>4*d/3 then error "D.3 first pivot" end if;
+ detcoef:=normal(subs(d=0,LinearAlgebra:-Determinant(block))/p);
+ if detcoef<>-8192/315315 then error "D.3 pivot block" end if;
+ labels:=["I","II","III"]; mids:=[m1,m2,midExtra]; cert:=[boxI,boxII,extraBox];
+ for i to 3 do
+     # The order-15 test uses all fourteen directions. The three inequalities
+     # below use the exact certificates returned by AIAverify.
+     if not (cert[i][2]<1 and cert[i][4]>99/100 and cert[i][3][2]<0) then
+         error "D.2 full-coordinate certificate %1",i
+     end if;
+     gap:=max(seq(abs(mids[i][qcols[j]]/10^62-orig23[i][j]/10^23),j=1..8));
+     lo:=orig23[i][5]/10^23-10^(-19);
+     if gap+10^(-49)>=10^(-19) or lo<=0 or abs(detcoef)*lo<=10^(-6) then
+         error "D.3 graph or projection %1",i
+     end if;
+     printf("PASS D.3 %s. Full rank 14, |det(pivot block)| > 10^(-6), reduced rank 8 at the projected root.\n",labels[i]);
+ end do;
+ if not (-122548356019751248/10^20<extraBox[3][1] and
+        extraBox[3][2]<-122548356019751247/10^20) then
+     error "D.2 fine sign enclosure on III"
+ end if;
+ printf("PASS D.2 III. The full box has -0.00122548356019751248 < f15 < -0.00122548356019751247.\n");
+ printf("PASS D.3. On Z6 the pivot determinant in order d,b,r1,r3,r5,r6 is (%a)*p.\n",detcoef)
+end proc:
+checkGraphRanks():
+
+#:: For each rational midpoint in q, retain its first five coordinates. Use (27) to construct
+#:: the full coefficient matrix at this base point modulo 1009, keeping X,Y,Z formal. Rows are
+#:: indexed by (m,k,j,i), columns by (k,j,i), in increasing lexicographic order starting at one.
+#:: Reconstruct each polynomial from the columns before deleting the listed rows. These point
+#:: checks verify the choice of minors. The interval tests in G02 and G03 establish rank 46 over
+#:: the entire base projections.
+
+minor42:=proc(mid23,omit)
+ local X,Y,Z,u,p,V,i,j,m,piv,sl,f,pol,cols,rows,mon,full,A,basis,
+       prime,val,det0,selected;
+ prime:=1009;
+ u:=[seq(mid23[i]/10^23 mod prime,i=1..5)];
+ p:=u[5];
+ if p=0 then error "Nonunit shear at projected midpoint" end if;
+ V:=[u[1],-3*u[4],u[2],0,u[3],u[4],X,0,Y,0,Z,0,0,p];
+ piv:=[8,10,12,13]; sl:=[4/7,4/15,20/77,-8*p/13];
+ for i to 4 do
+     val:=focusJet(V,i+2,'exact')[i+2];
+     V[piv[i]]:=expand(-val/sl[i]) mod prime
+ end do;
+ f:=map(w->w mod prime,focusJet(V,15,'exact'));
+ if f[1..6]<>[0$6] then error "D.3 modular graph" end if;
+ mon:=proc(n)
+    local ii,jj,kk;
+    [seq(seq(seq([ii,jj,kk],ii=0..iquo(n-4*kk-3*jj,2)),
+             jj=0..iquo(n-4*kk,3)),kk=0..iquo(n,4))]
+ end proc;
+ cols:=remove(w->evalb(w=[7,0,0]),mon(14));
+ basis:=[seq(X^i[1]*Y^i[2]*Z^i[3],i in cols)];
+ rows:=[seq(seq(expand(X^i[1]*Y^i[2]*Z^i[3]*f[m]),i in mon(15-m)),m=7..15)];
+ if nops(cols)<>46 or nops(rows)<>53 then error "D.3 modular support" end if;
+ full:=Matrix(53,46);
+ for i to 53 do
+     pol:=rows[i];
+     for j to 46 do
+         full[i,j]:=coeff(coeff(coeff(pol,X,cols[j][1]),Y,cols[j][2]),Z,cols[j][3])
+     end do;
+     if expand(pol-add(full[i,j]*basis[j],j=1..46))<>0 then
+         error "D.3 support beyond the coefficient columns, row %1",i
+     end if
+ end do;
+ selected:=remove(w->member(w,omit),[$1..53]);
+ if nops(omit)<>7 or nops(selected)<>46 then error "D.3 omitted rows" end if;
+ A:=full[selected,1..46];
+ det0:=LinearAlgebra:-Determinant(A) mod prime;
+ if det0=0 then error "D.3 singular modular sample" end if;
+ det0
+end proc:
+rows42:=[[7,11,37,47,48,50,52],[3,12,29,37,47,48,52],[3,17,37,38,43,47,48]]:
+det42:=[seq(minor42(orig23[i],rows42[i]),i=1..3)]:
+if det42<>[591,193,146] then error "D.3 incorrect midpoint determinants" end if:
+printf("PASS D.3. Three 46-row determinants at rational base midpoints modulo 1009 = %a.\n",det42):
+printf("G01 COMPLETE. All checks passed.\n"):

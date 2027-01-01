@@ -1,0 +1,449 @@
+# B03. Pure septics. Direction charts and sharp cyclicity nine
+
+# Theorem 1.1(iii). Section 3.2. Run this worksheet from the first input in Maple 2023.
+# The six groups check the polynomial identities used for the uniform bound and the
+# order-ten focus. Each prints a numbered PASS message.
+
+# In the code, Dc and Vc are the original field coefficients D and V. Vint is the
+# primitive of -8 Q7(x,1), and Del is P7(x,1)-x Q7(x,1)-Vint. X, U and W are the
+# combinations 3 A+K, C+M and F+3 P. The normalized quantities on each chart start with
+# focus index 5.
+
+restart:
+completed7:=0:
+
+# Group 1. Raw focus quantities and four pivots
+
+# Section 3.2.1. Use H2 = 4 v^2 and the homogeneous recurrence to compute F1 through F10
+# in the fourteen coefficients. Solve for Vc, B, Dc and G and recompute the focus
+# quantities on the elimination graph.
+
+if completed7 = 0 then
+checkzero:=proc(p,what)
+    if normal(p)<>0 then error "failed identity %1",what end if
+end proc:
+requireTrue:=proc(flag,what)
+    if not evalb(flag) then error "failed test %1",what end if
+end proc:
+# Coefficients in order of increasing powers of the second variable.
+focusSeptic:=proc(p::list,q::list,count::posint)
+    local energy,residual,m;
+    energy:=proc(n,j)
+        option remember;
+        if n=2 and j=2 then return 4 end if;
+        if n<2 or j<0 or j>=n then return 0 end if;
+        expand(-residual(n,j+1)/(n-j))
+    end proc;
+    residual:=proc(n,j)
+        option remember;
+        local k,d;
+        d:=n-6;
+        expand(add((d-j+k)*p[k+1]*energy(d,j-k)
+              +(j-k+1)*q[k+1]*energy(d,j-k+1),k=0..7))
+    end proc;
+    [seq(residual(6*m+8,0),m=1..count)]
+end proc:
+# Dc and Vc denote the coefficients D and V in the paper.
+pRaw:=[0,A,B,C,Dc,F,G,H]:
+qRaw:=[-1,Vc,K,L,M,N,P,Q]:
+raw:=focusSeptic(pRaw,qRaw,10):
+variables:=[A,B,C,Dc,F,G,H,Vc,K,L,M,N,P,Q]:
+pivots:=[Vc,B,Dc,G]:
+solved:=[]:
+for i to 4 do
+    term0:=expand(subs(solved,raw[i])):
+    slope:=diff(term0,pivots[i]):
+    requireTrue(type(slope,rational) and slope<>0,["pivot",i]):
+    solved:=[op(solved),pivots[i]=expand(-subs(pivots[i]=0,term0)/slope)]:
+end do:
+coords:={A=(X-K)/3,C=U-M,F=W-3*P}:
+onGraph:=proc(f) expand(subs(coords,subs(solved,f))) end proc:
+pGraph:=map(onGraph,pRaw):
+qGraph:=map(onGraph,qRaw):
+targetP:=[0,(X-K)/3,-3*L/5,U-M,-5*N/3-2*L*X/5,
+          W-3*P,-7*Q-2*X*(3*K*L+5*N)/15-4*L*U/5,H]:
+targetQ:=[-1,0,K,L,M,N,P,Q]:
+for i to 8 do
+    checkzero(pGraph[i]-targetP[i],["P",i]):
+    checkzero(qGraph[i]-targetQ[i],["Q",i]):
+end do:
+phi:=focusSeptic(pGraph,qGraph,10):
+for j to 4 do checkzero(phi[j],["pivot equation",j]) end do:
+printf("PASS 1. Four exact eliminations and ten focus quantities.\n"):
+completed7:=1:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 2. Reflection, Hamiltonian directions and first variation
+
+# Section 3.2.2, directional charts. Introduce (L,N,Q) = r(l,n,q) and (X,U,W) =
+# h(xi,ups,om). Divide by r h and verify polynomial extension and evenness in r. At r = 0
+# the three coefficients of the first variation obstruction reduce to zero modulo the
+# normalized equations at indices 5, 6 and 7. These are the polynomial identities used to
+# control all first variations.
+
+if completed7 = 1 then
+# Vint and Del represent the primitive V and the difference D.
+px:=add(pGraph[i+1]*x^(7-i),i=0..7):
+qx:=add(qGraph[i+1]*x^(7-i),i=0..7):
+Vint:=expand(-8*int(qx,x)):
+Del:=expand(px-x*qx-Vint):
+checkzero(Del-(H+X*x^6/3+U*x^4-2*L*X*x^3/5+W*x^2
+             -(2*K*L*X/5+2*N*X/3+4*L*U/5)*x),"difference polynomial"):
+for j from 5 to 10 do
+    checkzero(subs({L=-L,N=-N,Q=-Q},phi[j])+phi[j],["reflection",j]):
+    checkzero(subs({X=0,U=0,W=0},phi[j]),["Hamiltonian",j]):
+end do:
+# Divide the focus quantities by both directional factors.
+normalized:=proc(tr,a,b)
+    local i,g;
+    g:=[seq(normal(subs(tr,phi[i])/(a*b)),i=5..10)];
+    for i to 6 do
+        requireTrue(type(denom(g[i]),integer),["polynomial extension",i+4]);
+        checkzero(subs(a=-a,g[i])-g[i],["even quotient",i+4]);
+    end do;
+    return map(expand,g)
+end proc:
+directions:={L=l*r,N=n*r,Q=q*r,X=xi*h,U=ups*h,W=om*h}:
+allCharts:=normalized(directions,r,h):
+Vr:=expand(subs(directions,Vint)):
+Dr:=normal(subs(directions,Del-H)/h):
+V0:=coeff(Vr,r,0):V1:=coeff(Vr,r,1):
+D0:=coeff(Dr,r,0):D1:=coeff(Dr,r,1):
+obstruction:=expand(diff(V0,x)*D1-diff(D0,x)*V1):
+linEq:=[seq(subs(r=0,allCharts[i]),i=1..3)]:
+oLin:=tdeg(l,n,q,xi,ups,om,h,K,M,P,H):
+Jlin:=Groebner:-Basis(map(primpart,linEq),oLin):
+linCoef:=[seq(coeff(obstruction,x,i),i in [6,4,2])]:
+checkzero(obstruction-add(linCoef[i]*x^(8-2*i),i=1..3),"variation support"):
+for j to 3 do
+    checkzero(Groebner:-NormalForm(linCoef[j],Jlin,oLin),
+              ["variation coefficient",8-2*j]):
+end do:
+printf("PASS 2. All three variation coefficients reduce to zero.\n"):
+# Verify the three successive constants, with earlier rows only.
+varSlope:=[713,13949/9,2451]:
+for iVar to 3 do
+    gbVar:=Groebner:-Basis(linEq[1..iVar-1],oLin):
+    checkzero(Groebner:-NormalForm(expand(linCoef[iVar]-varSlope[iVar]*linEq[iVar]),
+              gbVar,oLin),["first variation",iVar+4]):
+end do:
+completed7:=2:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 3. The N and Q charts
+
+# Section 3.2.2. At the Q direction, the three pivot equations force all three Hamiltonian
+# direction coordinates to vanish. At the N direction with xi nonzero, solve the first
+# three normalized equations for y, z and P. The ninth normalized focus quantity then has
+# a nonzero coefficient at r^2. The first equation also treats the remaining W direction
+# of the L chart.
+
+if completed7 = 2 then
+# An axis along W alone on the L chart.
+checkzero(subs({l=1,xi=0,ups=0,om=1},allCharts[1])-16/3565,
+          "L and W"):
+# Q chart: check the diagonal slopes in X,U,W and all three remainders.
+qEdge:=subs({l=0,n=0,q=1},allCharts):
+varsQ:=[xi,ups,om]:
+sq:=[]:
+for j to 3 do
+    valQ:=expand(subs(sq,qEdge[j])):
+    qSl[j]:=diff(valQ,varsQ[j]):
+    requireTrue(type(qSl[j],rational) and qSl[j]<>0,["Q slope",j]):
+    checkzero(valQ-qSl[j]*varsQ[j],["Q pivot",j]):
+    sq:=[op(sq),varsQ[j]=0]:
+end do:
+printf("Q axis slopes = %a\n",[seq(qSl[j],j=1..3)]):
+# On the N chart, xi=0 forces ups=om=0.
+nEdge:=subs({l=0,n=1,xi=0},allCharts):
+checkzero(nEdge[1]-32*ups/2139,"N edge U coefficient"):
+checkzero(subs(ups=0,nEdge[2])-48*om/13949,"N edge W coefficient"):
+# Normalize xi=1. The remaining unknowns are y=U/X,z=W/X,P.
+nX:=subs({l=0,n=1,xi=1,ups=y,om=z},allCharts):
+varsN:=[y,z,P]:
+claimN:=[-(K+3*q)/2,3*K*q+9*q^2-M,3*M*q-9*K*q^2-27*q^3]:
+sn:=[]:
+for j to 3 do
+    valN:=expand(subs(sn,nX[j])):
+    nSl[j]:=diff(valN,varsN[j]):
+    requireTrue(type(nSl[j],rational) and nSl[j]<>0,["N slope",j]):
+    checkzero(valN-nSl[j]*(varsN[j]-claimN[j]),["N pivot",j]):
+    sn:=[op(sn),varsN[j]=claimN[j]]:
+end do:
+checkzero(subs(sn,nX[4]),"N equation eight"):
+checkzero(subs(sn,nX[5])-32*r^2/301599,"N equation nine"):
+printf("N axis slopes = %a\n",[seq(nSl[j],j=1..3)]):
+printf("PASS 3. Complementary directions and the N-squared factor.\n"):
+completed7:=3:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 4. The L and X chart
+
+# Section 3.2.2. Write N = L(S-3 K)/5, Q = L R, U = X Y, W = X Z. Compute the ideal
+# generated by the six quantities divided by L X. Verify that L^6 and the fifteen
+# coefficients of the numerator N5 belong to this ideal. The divided differences use s =
+# x+y and T = -xy. The variables aa through ee denote their coefficients, and t3 and t5
+# are the two higher numerators in sigma. Truncation checks the two identities modulo L^7.
+
+if completed7 = 3 then
+# L and X chart. S=3*K+5*N/L, R=Q/L, Y=U/X, Z=W/X.
+cLX:={N=L*(S-3*K)/5,Q=L*R,U=X*Y,W=X*Z}:
+aLX:=normalized(cLX,L,X):
+oLX:=plex(R,P,H,X,K,M,Z,Y,S,L):
+# Restore all scale factors. The weighted row spaces in Section 3.2.1
+# are taken over Q. In particular L^2 is never cancelled in these tests.
+tZero:=S-K:
+Edir:=[S^2-S*tZero+2*S*Y+3*M+15*R+3*Z,
+       5*M*S+30*M*Y+150*R*Y-10*S*Z+15*tZero*Z+15*P+2*L^2,
+       25*P*S+150*P*Y+375*R*Z+(6*S+24*Y)*L^2,
+       S^2+6*tZero*Y+3*M,
+       25*S^3-675*tZero*Z-675*P-54*L^2,
+       -50*S^3*Y-225*S^2*Z-675*M*Z+1350*P*Y+(36*S+216*Y)*L^2]:
+Ddir:=map(expand,[op(1..3,Edir),seq(L^2*Edir[j],j=4..6)]):
+betaDir:=[16/10695,48/348725,16/919125,416/27444375,
+          32/942496875,5984/292697634375]:
+chartVars:=[R,P,H,X,K,M,Z,Y,S,L]:
+chartWts:=[4,6,8,2,2,4,4,2,2,3]:
+chartMon:=proc(rwt,idx)
+    option remember;
+    local e0,mm0;
+    if rwt=0 then return [1] end if;
+    if idx>nops(chartVars) then return [] end if;
+    [seq(seq(chartVars[idx]^e0*mm0,
+             mm0 in chartMon(rwt-e0*chartWts[idx],idx+1)),
+         e0=0..iquo(rwt,chartWts[idx]))]
+end proc:
+# A sparse coefficient row is represented by its polynomial. Pivot on
+# the first nonzero coefficient in decreasing lexicographic order.
+rankPair:=proc(j0)
+    local piv,insertRow,idx,mm0,total,rrank,more,goal;
+    piv:=table():
+    insertRow:=proc(poly)
+        local ff,lead0,lc0;
+        ff:=expand(poly);
+        while ff<>0 do
+            lead0:=Groebner:-LeadingMonomial(ff,oLX);
+            lc0:=Groebner:-LeadingCoefficient(ff,oLX);
+            if not type(lc0,rational) then error "Non-rational coefficient" end if;
+            if not assigned(piv[lead0]) then
+                piv[lead0]:=expand(ff/lc0);
+                return 1
+            end if;
+            ff:=expand(ff-lc0*piv[lead0])
+        end do;
+        return 0
+    end proc:
+    total:=0: rrank:=0:
+    for idx to j0-1 do
+        for mm0 in chartMon(2*(j0-idx),1) do
+            total:=total+1:
+            rrank:=rrank+insertRow(mm0*Ddir[idx]):
+        end do:
+    end do:
+    goal:=expand(aLX[j0]-betaDir[j0]*Ddir[j0]):
+    more:=insertRow(goal):
+    if insertRow(Ddir[j0])<>1 then error "Zero class modulo preceding rows" end if:
+    [total,rrank,rrank+more]
+end proc:
+weightTest:={seq(chartVars[i]=chartVars[i]*rtag^chartWts[i],i=1..10)}:
+for i to 6 do
+    for target in [aLX[i],Ddir[i]] do
+        checkzero(subs(weightTest,target)-rtag^(2*i+2)*target,["weight",i+4])
+    end do:
+end do:
+pairsLX:=[seq(rankPair(i),i=1..6)]:
+ranksLX:=[0,4,17,50,126,282]:
+for i to 6 do
+    requireTrue(pairsLX[i][2..3]=[ranksLX[i],ranksLX[i]],["rank pair",i+4]):
+end do:
+printf("Section 3.2.1. For j=5,...,10 [rows, rank, augmented rank] = %a.\n",pairsLX):
+
+JLX:=Groebner:-Basis(map(primpart,aLX),oLX):
+nfLX:=p->Groebner:-NormalForm(expand(p),JLX,oLX):
+checkzero(nfLX(L^6),"sixth power in the normalized ideal"):
+p:=x^6/3+Y*x^4-2*L*x^3/5+Z*x^2-2*L*(S+6*Y)*x/15:
+qv:=x^8-4*K*x^6/3-8*L*x^5/5-2*M*x^4-8*L*(S-3*K)*x^3/15
+    -4*P*x^2-8*L*R*x:
+checkzero(subs(cLX,Del)-H-X*p,"D=H+Xp"):
+checkzero(subs(cLX,Vint)-qv,"primitive on LX"):
+# Divided differences for s=x+y and T=-xy.
+e[0]:=0:e[1]:=1:
+for j from 2 to 8 do
+    e[j]:=expand(s*e[j-1]+T*e[j-2]):
+    checkzero((x-y)*subs({s=x+y,T=-x*y},e[j])-x^j+y^j,["powers",j]):
+end do:
+vf:=collect(expand(add(coeff(qv,x,i)*e[i],i=1..8)),s):
+dh:=collect(expand(add(coeff(p,x,i)*e[i],i=1..6)),s):
+aa:=coeff(dh,s,1):bb:=normal(-coeff(dh,s,0)/L):
+cc:=coeff(dh,s,3):dd:=normal(coeff(dh,s,2)/L):ee:=coeff(dh,s,5):
+checkzero(dh-(aa*s-L*bb+cc*s^3+L*dd*s^2+ee*s^5),"divided difference"):
+checkzero(aa-(T^2+2*Y*T+Z),"monic denominator"):
+t3:=-cc*bb^3-dd*bb^2*aa:
+t5:=-(3*cc*bb^2+2*dd*bb*aa)*t3-ee*bb^5*aa:
+sigma:=L*bb/aa+L^3*t3/aa^4+L^5*t5/aa^7:
+P0:=coeff(vf,s,1):P1:=normal(coeff(vf,s,0)/L):
+P2:=normal(coeff(vf,s,2)/L):P3:=coeff(vf,s,3):
+P4:=normal(coeff(vf,s,4)/L):P5:=coeff(vf,s,5):
+Y1:=P0*bb+P1*aa:
+Y3:=P0*t3+P2*bb^2*aa^2+P3*bb^3*aa:
+Y5:=P0*t5+(2*P2*bb*aa+3*P3*bb^2)*t3*aa+P4*bb^4*aa^3+P5*bb^5*aa^2:
+N5:=expand(Y1*aa^6+L^2*Y3*aa^3+L^4*Y5):
+# Independently verify the truncated solution and the numerator.
+trunc7:=proc(poly)
+    local j,out,sp;
+    sp:=sigma:
+    out:=0:
+    for j from degree(poly,s) by -1 to 0 do
+        out:=rem(out*sp+coeff(poly,s,j),L^7,L)
+    end do:
+    return out
+end proc:
+checkzero(trunc7(dh),"h(sigma)=0 modulo L^7"):
+checkzero(trunc7(vf)*aa^7-L*N5,"numerator modulo L^7"):
+requireTrue(degree(N5,T)=14,"degree in T"):
+for i from 0 to 14 do
+    checkzero(nfLX(coeff(N5,T,i)),["coefficient of T",i]):
+end do:
+printf("PASS 4. L^6 and all 15 coefficients reduce to zero. Basis size = %d.\n",
+       nops(JLX)):
+# Check the coefficient identity for the divided differences after the
+# substitutions in Section 3.2.2. Retain the common multiple of w=L^2.
+ddir:=S+3*Y:
+bdir:=Z+S*(S+6*Y)/9:
+mDir:=solve(Edir[4],M):
+rDir:=solve(subs(M=mDir,Edir[1]),R):
+pDir:=solve(Edir[5]=edir,P):
+elimDir:={M=mDir,R=rDir,P=pDir}:
+e6Dir:=expand(subs(elimDir,Edir[2])):
+e7Dir:=expand(subs(elimDir,Edir[3])):
+e10Dir:=expand(subs(elimDir,Edir[6])):
+checkzero(e6Dir-(4*L^2/5-10*ddir*bdir-edir/45),"E6 on the overlap"):
+checkzero(3*e7Dir-5*(S+6*Y)*e6Dir
+           -(4*L^2*(ddir+S)+100*ddir^2*bdir-225*bdir^2),"E7 on the overlap"):
+checkzero(e10Dir-(36*L^2*ddir-2*Y*edir),"E10 on the overlap"):
+nBar:=expand(N5+aa^6*(8*T^2*Edir[1]/15+8*T*Edir[2]/75+8*Edir[3]/375)):
+checkzero(subs(L=0,nBar),"constant term in w"):
+nSub:=expand(subs({Y=(d0-S)/3,T=t0+S/3},subs(Z=b0-S*(S+6*Y)/9,
+             subs(edir=0,subs(elimDir,nBar))))):
+nTest:=t0^9*(t0+S)*(64*L^4/9375-32*L^2*d0*b0/375):
+smallIdeal:=[L^6,L^4*d0,L^4*b0,L^2*d0^2*b0,L^2*b0^2-2*S*L^2*d0*b0/9]:
+ordSmall:=plex(b0,d0,L,t0,S):
+checkzero(Groebner:-NormalForm(expand(nSub-nTest),
+          Groebner:-Basis(smallIdeal,ordSmall),ordSmall),"reduced numerator"):
+checkzero(nfLX(64*L^4/9375-32*L^2*ddir*bdir/375),"last relation in w"):
+printf("Overlap identities and the reduced numerator verified.\n"):
+completed7:=4:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 5. The L and U chart
+
+# Section 3.2.2. Here u denotes the manuscript direction chi = X/U, Z = W/U, and S and R
+# have the previous meaning. Solve for Z and R, check the implicit pivot in P, and use the
+# eighth equation to set K = k8. Substitute pBase + pNext L^2 to verify the implicit
+# expansion and the vanishing through degree three of the normalized ninth and tenth
+# quantities. Check the transition from the L,X chart for u nonzero. At u = 0 check the
+# exact quartic conditions and differentiate the ninth equation along the implicit graph.
+
+if completed7 = 4 then
+# L and U chart, X=u*U, W=Z*U. Here u is a direction coordinate.
+cLU:={N=L*(S-3*K)/5,Q=L*R,X=U*u,W=U*Z}:
+aLU:=normalized(cLU,L,U):
+# On the overlap X=u*U, U/X=1/u, W/X=Z/u.
+# Transfer the finite generators only where u is invertible.
+# Section 3.2.2 extends the low Taylor coefficients across u=0.
+for iLU to 6 do
+    checkzero(aLU[iLU]-u*subs({X=u*U,Y=1/u,Z=Z/u},aLX[iLU]),"chart transition")
+end do:
+printf("Section 3.2.2: six overlap identities verified before extension across u=0.\n"):
+z5:=expand(solve(aLU[1],Z)):
+h6:=expand(subs(Z=z5,aLU[2])):
+r6:=factor(solve(h6,R)):
+checkzero(subs(Z=z5,aLU[1]),"focus equation a5"):
+checkzero(subs(R=r6,h6),"focus equation a6"):
+for g0 in [diff(aLU[1],Z),diff(h6,R),denom(r6)] do
+    g1:=subs(u=0,g0):
+    requireTrue(type(g1,rational) and g1<>0,"Z and R pivots"):
+end do:
+a7:=normal(subs(R=r6,subs(Z=z5,aLU[3]))):
+a8:=normal(subs(R=r6,subs(Z=z5,aLU[4]))):
+checkzero(subs(u=0,diff(a7,P))-32/12255,"P pivot"):
+k8:=S+u*(S^2+3*M)/6:
+checkzero(a8-(-547777*U*u/512295+3734*K/73185)*a7
+          +416*L^2*(6*K-6*k8)/27444375,"residual of focus equation a8"):
+h7:=normal(subs(K=k8,a7)):
+h9:=normal(subs(K=k8,subs(R=r6,subs(Z=z5,aLU[5])))):
+h10:=normal(subs(K=k8,subs(R=r6,subs(Z=z5,aLU[6])))):
+# On K=k8, the implicit P given by focus equation a7 has the following two terms.
+pBase:=-(S^5*u^2+3*M*S^3*u^2+7*S^4*u+27*M*S^2*u+12*S^3+54*M*S)
+       /(54*(S*u+3)):
+pNext:=-(2*S^3*u^3+6*M*S*u^3+31*S^2*u^2+9*M*u^2+156*S*u+216)
+       /(150*(S*u+3)^2):
+for g0 in [h7,h9,h10] do
+    jet:=normal(subs(P=pBase+pNext*L^2,g0)):
+    den0:=subs({u=0,L=0},denom(jet)):
+    requireTrue(type(den0,rational) and den0<>0,"local denominator"):
+    checkzero(rem(numer(jet),L^4,L),"zero modulo L^4"):
+end do:
+# At u=0 solve for P exactly and check the quartic center conditions.
+pEdge:=factor(solve(subs(u=0,h7),P)):
+qEdgeLU:={u=0,K=S,P=pEdge}:
+rEdge:=normal(subs(qEdgeLU,r6)):
+zEdge:=normal(subs(qEdgeLU,subs(R=r6,z5))):
+aEdge:=-S/3:
+checkzero(zEdge-2*aEdge,"quartic W"):
+checkzero(rEdge+(2*aEdge^2+M)/5,"quartic Q"):
+checkzero(pEdge+4*L^2/25-aEdge*(2*aEdge^2+M),"quartic P"):
+checkzero(subs(qEdgeLU,subs(cLU,2*K*L+5*N)),"quartic N"):
+checkzero(subs(qEdgeLU,subs(cLU,7*Q+pGraph[7]))+4*L*U/5,
+          "quartic G"):
+# The transverse derivative follows by implicit differentiation of h7=0.
+pDerivative:=normal(-subs({u=0,P=pEdge},diff(h7,u))
+                   /subs({u=0,P=pEdge},diff(h7,P))):
+dh9:=normal(subs({u=0,P=pEdge},diff(h9,u)+pDerivative*diff(h9,P))):
+checkzero(dh9-192*L^4/104721875,"coefficient of u*L^4"):
+printf("LU pivots on the edge = %a\n",
+        [subs(u=0,diff(aLU[1],Z)),subs(u=0,diff(h6,R)),32/12255]):
+printf("PASS 5. Quartic edge and fourth-power tests. Derivative = %a.\n",dh9):
+completed7:=5:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 6. Attainment of nine cycles
+
+# Section 3.2.2, attainment. Use the original fourteen coefficients to verify the
+# order-ten focus and the nonzero minor of the first nine focus quantities. Lemma 4(i) in
+# Section 2.2 gives nine hyperbolic limit cycles.
+
+if completed7 = 5 then
+# Direct tenth-order focus in the original coefficients.
+pt:={A=0,B=-2,C=1/3,Dc=8/9,F=10/3,G=86/27,H=0,
+     Vc=0,K=1,L=10/3,M=-1/3,N=-4/3,P=-23/27,Q=-14/27}:
+atPoint:=map(f->subs(pt,f),raw):
+requireTrue(atPoint=[0$9,765952/2528907561],"tenth-order focus"):
+selected:=[Vc,B,Dc,F,G,L,M,P,Q]:
+jac:=Matrix(9,9,(i,j)->subs(pt,diff(raw[i],selected[j]))):
+minor:=LinearAlgebra:-Determinant(jac):
+checkzero(minor-281474976710656/104523005462255612660526973875,
+          "rank nine in the original parameters"):
+printf("PASS 6. F10 = %a and the rank-nine minor is %a.\n",atPoint[10],minor):
+completed7:=6:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+if completed7=6 then
+    printf("All six algebraic checks passed.\n")
+end if:
+printf("PASS B03\n"):
+
+# Scope of verification. These calculations establish the finite polynomial identities
+# used in the proof. Equation (11) and Section 3.2.2 give the all-orders argument. Lemmas
+# 3 and 4 relate the ideal calculations to cyclicity.

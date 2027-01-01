@@ -1,0 +1,452 @@
+# E01. Radial quintic-septic family. Sharp cyclicity eleven
+
+# Theorem 1.2(iii), Section 3.5 and Appendix B. Run all inputs in order, starting with
+# restart. The quintic restoring term gives the displacement normalization (8). Six groups
+# verify the elimination, the two directional charts and the polynomial giving eleven simple
+# positive roots.
+
+# The seventeen coefficients of system (32) are A, B, C, D, E, b1 through b5 and r0 through
+# r6. On the first chart the translated coordinates are nu = N - xi*L and tau = t - xi*(k +
+# J*L/2). We check polynomial extension at each division by B or D.
+
+restart:
+completedQS:=0:
+
+# Group 1. The homogeneous recurrence
+
+# System (32) and Appendix B.1. Starting with H2 = 3 v^2, compute all fourteen G values
+# through ordinary degree 36. The coefficient arrays retain all powers of v in each required
+# homogeneous polynomial. Multiplication by the radial sextic uses Euler's identity. The
+# counts are checked in the original coordinates before any elimination.
+
+if completedQS = 0 then
+checkzero:=proc(p,what)
+    if normal(p)<>0 then error "failed check %1",what end if
+end proc:
+requireTrue:=proc(flag,what)
+    if not evalb(flag) then error "failed check %1",what end if
+end proc:
+
+# H[d][i+1] is the coefficient of u^(d-i)*v^i.
+# The lists ap,bq,rr start with the coefficient at index zero.
+# Every coefficient of every required H is computed.
+focusList:=proc(m,ap,bq,rr)
+    local H,vals,d,top,T,i,j,h,s,p;
+    top:=2*m+8;
+    H:=table():
+    H[2]:=[0,0,3]:
+    vals:=[]:
+    for d from 4 by 2 to top do
+        T:=Array(0..d,fill=0):
+        s:=d-4:
+        if s>=2 then
+            for i from 0 to s do
+                h:=H[s][i+1]:
+                if h=0 then next end if:
+                for j from 0 to 5 do
+                    if i<s then
+                        T[i+j]:=T[i+j]+(s-i)*h*ap[j+1]
+                    end if:
+                    if i>0 then
+                        T[i+j-1]:=T[i+j-1]+i*h*bq[j+1]
+                    end if:
+                end do:
+            end do:
+        end if:
+        s:=d-6:
+        if s>=2 then
+            for i from 0 to s do
+                h:=H[s][i+1]:
+                if h=0 then next end if:
+                for j from 0 to 6 do
+                    T[i+j]:=T[i+j]+s*h*rr[j+1]
+                end do:
+            end do:
+        end if:
+        p:=expand(T[0]):
+        if d<10 then
+            checkzero(p,["initial cancellation",d])
+        else
+            vals:=[op(vals),p]
+        end if:
+        if d<=top-4 then
+            H[d]:=[seq(expand(-T[i+1]/(d-i)),i=0..d-1),0]
+        end if:
+    end do:
+    return vals
+end proc:
+
+Vraw:=[A,B,C,D,E,b1,b2,b3,b4,b5,r0,r1,r2,r3,r4,r5,r6]:
+Graw:=focusList(14,[0,op(Vraw[1..5])],[-1,op(Vraw[6..10])],Vraw[11..17]):
+counts:=map(p->`if`(type(p,`+`),nops(p),1),Graw):
+requireTrue(counts=[1,1,4,5,15,19,45,62,126,176,323,458,779,1103],
+    "unreduced monomial counts"):
+checkzero(Graw[1]-6*b1/5,"G1"):
+checkzero(Graw[2]-48*r0/7,"G2"):
+checkzero(Graw[3]-2*(B+b3)/3+2*A*b1/3+7*b1*b2/15,"G3"):
+printf("PASS 1. Monomial counts in G1 through G14 = %a\n",counts):
+completedQS:=1:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 2. Seven pivots and reflection
+
+# Equation (47) and Appendix B.1. Put L = 2*A + b2, N = C + 2*b4, J = r1, k = r3 - 2*A*J and
+# t = r5 - C*J/2. Solve the equations indexed by 1 through 6 and 8. F stores the restrictions
+# of G to the graph. The seventh equation is independent of r6.
+
+if completedQS = 1 then
+coord:={b2=L-2*A,b4=(N-C)/2,r1=J,r3=k+2*A*J,r5=t+C*J/2}:
+V:=subs(coord,Vraw):
+G:=map(expand,subs(coord,Graw)):
+piv:=[[1,b1,6/5],[2,r0,48/7],[3,b3,2/3],[4,r2,48/55],
+      [5,b5,90/91],[6,r4,16/45],[8,r6,720/1729]]:
+graph:=[]:
+for tr in piv do
+    i,y,slope:=op(tr):
+    p:=expand(subs(graph,G[i])):
+    checkzero(diff(p,y)-slope,["slope",i]):
+    graph:=[op(graph),y=expand(-subs(y=0,p)/slope)]:
+end do:
+claim:=[b1=0,r0=0,b3=-B,r2=0,b5=2*B*L/15-D/5,r4=B*J,
+        r6=D*J/5+B*(L*J/5+k/3)]:
+for eq in claim do
+    checkzero(subs(graph,lhs(eq))-rhs(eq),["pivot",lhs(eq)])
+end do:
+checkzero(diff(G[7],r6),"G7 is independent of the later pivot variable"):
+# In weights (1,3) the coefficient of G_m has weight 2*m.
+# The subsequent pivot r6 has weight 16 and cannot occur at index seven.
+dilQS:={seq(Vraw[i]=epsQS^(2*i+2)*Vraw[i],i=1..5),
+        seq(Vraw[5+i]=epsQS^(2*i)*Vraw[5+i],i=1..5),
+        seq(Vraw[11+i]=epsQS^(4+2*i)*Vraw[11+i],i=0..6)}:
+for iQS to 14 do
+    checkzero(expand(subs(dilQS,Graw[iQS])-epsQS^(2*iQS)*Graw[iQS]),"focus weights")
+end do:
+printf("B.1: weights through G14 checked. G7 precedes the r6 pivot.\n"):
+Vgraph:=subs(graph,V):
+F:=map(expand,subs(graph,G)):
+# Appendix B.1. Hold the quintic coefficients on the graph fixed and set R to zero.
+GpureQS:=focusList(11,[0,op(Vgraph[1..5])],[-1,op(Vgraph[6..10])],[0$7]):
+for iQS from 1 by 2 to 11 do
+    checkzero(expand(F[iQS]-GpureQS[iQS]),["pure quintic comparison",iQS])
+end do:
+printf("PASS: G1, G3, G5, G7, G9 and G11 on the graph agree with R=0.\n") :
+for tr in piv do checkzero(F[tr[1]],["pivot residual",tr[1]]) end do:
+for i to 14 do
+    checkzero(subs({B=-B,D=-D},F[i])+F[i],["reflection",i])
+end do:
+checkzero(F[7]-12*(10*A*B*L-3*D*L-3*B*L^2-5*B*N)/935,"G7 on the graph"):
+printf("PASS 2. Seven pivots and reflection through G14.\n"):
+printf("Graph = %a\n",graph):
+completedQS:=2:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 3. The chart D = Bz and the product identity
+
+# Equation (34) and Appendix B.2. Check polynomial extension after division by B, then the
+# expansions of g11 through g14 at nu = tau = 0. Restore the factor B before testing the four
+# replacement generators s9, s11, s12 and s14. Their sign condition uses positions in the
+# ordered list with index 13 omitted.
+
+if completedQS = 2 then
+N0:=2*A*L-3*(L+z)*L/5:
+t0:=A*J*L-3*J*L*(L+z)/10+(2*A-3*(L+z)/5)*k:
+C0:=12*A*z/5-18*z^2/25+2*A*L/5-21*z*L/25-3*L^2/25:
+chartB:={D=B*z,N=N0+nu,C=C0+W,t=t0+tau}:
+g:=map(p->expand(subs(chartB,p)/B),F):
+for i to 14 do
+    requireTrue(type(g[i],polynom(rational,[A,B,E,L,J,k,z,nu,W,tau])),
+                ["polynomial extension",i]):
+    checkzero(subs(B=-B,g[i])-g[i],["even quotient",i]):
+end do:
+checkzero(g[7]+12*nu/187,"g7"):
+checkzero(subs(nu=0,g[9])-2*L*W/81,"g9 without setting tau to zero"):
+checkzero(g[10]-(500*J*nu-336*tau)/4301,"g10"):
+gb:=subs({nu=0,tau=0},g):
+checkzero(gb[11]+8*B^2*L/1235+(4760*A+12167*L)*L*W/500175,"g11 expansion"):
+checkzero(gb[12]-8*k*W/243+82*L*J*W/2187,"g12 expansion"):
+U13:=1701294320*A^2-518080686*A*L-4608901440*A*z
+       +4655435665*L^2+2882337354*L*z+1382670432*z^2:
+expr13:=L*W*(U13/249545310300-2356*W/306153)
+       +4*B^2*L*(350746*A+225493*L-114114*z)/154040315:
+expr14:=-352*B^2*k/38285+280*J*B^2*L/22971
+       +J*L*W*(201574*A/16745859+16944841*L/418646475)
+       -k*W*(135544*A/9303255+5684*L/97929):
+checkzero(gb[13]-expr13,"Appendix B.2 full g13 expansion"):
+checkzero(gb[14]-expr14,"Appendix B.2 full g14 expansion"):
+printf("Appendix B.2 expansions for g11 through g14 verified.\n"):
+
+# Each listed ideal has a monomial basis, already a Groebner basis.
+ordB:=tdeg(B,L,W,k,A,J,z,E,nu,tau):
+nfzero:=proc(p,mons,ord,what)
+    checkzero(Groebner:-NormalForm(expand(p),mons,ord),what)
+end proc:
+nfzero(gb[11]+8*B^2*L/1235,[L*W],ordB,"g11"):
+nfzero(gb[12]-8*k*W/243,[L*W],ordB,"g12"):
+nfzero(gb[13],[L*W,B^2*L],ordB,"g13"):
+nfzero(gb[14]+352*B^2*k/38285,[L*W,B^2*L,k*W],ordB,"g14"):
+checkzero(subs({B=0,W=0},gb[14]),"g14 on B=W=0"):
+
+# Test every triangular difference before dividing out B.
+# Here s7 and s10 keep the original G7 and G10 on the graph.
+s9:=2*B*L*W/81:
+s11:=-8*B^3*L/1235:
+s12:=8*B*k*W/243:
+s14:=-352*B^3*k/38285:
+nfzero(B*g[9]-s9,[B*nu],ordB,"s9"):
+nfzero(B*g[11]-s11,[B*nu,B*L*W,B*tau],ordB,"s11"):
+nfzero(B*g[12]-s12,[B*nu,B*L*W,B*tau,B^3*L],ordB,"s12"):
+prior:=[B*nu,B*L*W,B*tau,B^3*L,B*k*W]:
+nfzero(B*g[13],prior,ordB,"no new generator at 13"):
+nfzero(B*g[14]-s14,prior,ordB,"s14"):
+for i to 14 do
+    nfzero(B*g[i],[op(prior),B^3*k],ordB,["chart B ideal",i])
+end do:
+checkzero(s9*s14-33*s11*s12/31,"positive product identity"):
+indexList:=[seq(i,i=1..12),14]:
+alt:=table([seq(indexList[i]=(-1)^(i-1),i=1..13)]):
+requireTrue(alt[9]*alt[14]=1 and alt[11]*alt[12]=-1,"alternating signs"):
+printf("PASS 3. Exact remainders and s9*s14 = (33/31)*s11*s12.\n"):
+completedQS:=3:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 4. Polynomial identities for the all-order argument
+
+# Equation (35) and Appendix B.2. Set x = u/v and evaluate homogeneous polynomials at (x,1).
+# Restrict to nu = tau = W = 0 and differentiate in B with z fixed. The checks include the
+# factors of Q0 and R0 and the product rule for arbitrary degree d. Section 3.5.2 uses these
+# identities in an induction that establishes the ideal containment at every order, including
+# when M vanishes at x = 0.
+
+if completedQS = 3 then
+Pg:=add(Vgraph[i]*x^(5-i),i=1..5):
+Qg:=-x^5+add(Vgraph[i+5]*x^(5-i),i=1..5):
+Rg:=add(Vgraph[11+i]*x^(6-i),i=0..6):
+Yg:=expand(Pg-x*Qg):
+checkzero(subs({B=-B,D=-D},Yg)-subs(x=-x,Yg),"Y reflection"):
+checkzero(subs({B=-B,D=-D},Qg)+subs(x=-x,Qg),"Q reflection"):
+checkzero(subs({B=-B,D=-D},Rg)+subs(x=-x,Rg),"R reflection"):
+branchII:={L=0,N=0,k=0,t=0}:
+checkzero(subs(branchII,Rg+J*Qg),"R=-J*v*Q on branch II"):
+checkzero(subs({L=0,k=0},N0),"N0 on branch II"):
+checkzero(subs({L=0,k=0},t0),"t0 on branch II"):
+
+
+# Section 3.5.1, Family II in (33). Lift the restricted graph back to the
+# full (u,v)-plane. Test both components of the exact one-form and its
+# weighted principal part without dividing by the parameter J.
+checkFamilyII:=proc(vv,J)
+    local u,v,j,P,Q,R,H,S,F,PX,QX,t,jet,wt;
+    P:=add(vv[j]*u^(5-j)*v^j,j=1..5);
+    Q:=-u^5+add(vv[5+j]*u^(5-j)*v^j,j=1..5);
+    R:=add(vv[11+j]*u^(6-j)*v^j,j=0..6);
+    checkzero(R+J*v*Q,"Family II sextic");
+    H:=(v*P-u*Q)/6;
+    checkzero(diff(H,v)-P,"Family II H_v");
+    checkzero(diff(H,u)+Q,"Family II H_u");
+    S:=1-J*v^2;
+    PX:=v+P+u*R; QX:=Q+v*R;
+    F:=(H+v^2*(1+S+S^2)/6)/S^3;
+    checkzero(S^4*diff(F,u)+QX,"Family II primitive, du");
+    checkzero(S^4*diff(F,v)-PX,"Family II primitive, dv");
+    checkzero(PX*diff(F,u)+QX*diff(F,v),"Family II orbital derivative");
+    checkzero(subs(J=0,F)-H-v^2/2,"regular specialization J=0");
+    wt:=subs({u=t*u,v=t^3*v},F);
+    jet:=convert(taylor(wt,t,7),polynom);
+    checkzero(jet-t^6*(v^2/2+u^6/6),"Family II principal part");
+    printf("PASS E01 Family II: Hamiltonian, full rational primitive and weighted jet for arbitrary J.\n")
+end proc:
+checkFamilyII(subs(branchII,Vgraph),J):
+
+surface:={D=B*z,N=N0,C=C0,t=t0}:
+Y:=expand(subs(surface,Yg)):
+Q:=expand(subs(surface,Qg)):
+R:=expand(subs(surface,Rg)):
+Y0:=subs(B=0,Y):
+Q0:=subs(B=0,Q):
+R0:=subs(B=0,R):
+M:=x^2+2*A-3*(L+z)/5:
+K:=1/(3*M):
+checkzero(Q0-x*(-x^2+2*L/5-3*z/5)*M,"Q0 factor"):
+checkzero(R0-x*(J*x^2+3*J*(L+z)/5+k)*M,"R0 factor"):
+checkzero(rem(Q0,M,x),"M divides Q0"):
+checkzero(rem(R0,M,x),"M divides R0"):
+# Cancel the polynomial factor first, including on M(0)=0.
+for dQS in [Q0,R0] do
+    quotQS:=quo(dQS,M,x);
+    checkzero(subs(x=-x,quotQS)+quotQS,"odd quotient");
+    checkzero(subs({A=3*(L+z)/10,x=0},quotQS),"exceptional constant term")
+end do:
+checkzero(subs(B=0,diff(Y,B))-K*diff(Y0,x),"variation of Y"):
+checkzero(subs(B=0,diff(Q,B))-diff(K*Q0,x),"variation of Q"):
+checkzero(subs(B=0,diff(R,B))-diff(K*R0,x),"variation of R"):
+checkzero(diff(Y,B)-2*x^3-(6*z/5-2*L/15)*x,"explicit variation of Y"):
+checkzero(diff(Q,B)+x^2-2*L/15+z/5,"explicit variation of Q"):
+checkzero(diff(R,B)-J*x^2-J*(L+z)/5-k/3,"explicit variation of R"):
+
+# Formal product rule for arbitrary degree d.
+# U,V represent h_(d-4) and h_(d-6) at B=0.
+Theta:=Y0*diff(U(x),x)+(d-4)*Q0*U(x)+(d-6)*R0*Vfun(x):
+dTheta:=K*diff(Y0,x)*diff(U(x),x)+Y0*diff(K*diff(U(x),x),x)
+    +(d-4)*(diff(K*Q0,x)*U(x)+Q0*K*diff(U(x),x))
+    +(d-6)*(diff(K*R0,x)*Vfun(x)+R0*K*diff(Vfun(x),x)):
+checkzero(dTheta-diff(K*Theta,x),"formal product rule at degree d"):
+
+# Intersect two monomial ideals via pairwise least common multiples.
+mons1:=[L,k]:
+mons2:=[B^2,W]:
+intersectionMons:={seq(seq(lcm(a0,b0),a0 in mons1),b0 in mons2)}:
+requireTrue(intersectionMons={B^2*L,L*W,B^2*k,k*W},"ideal intersection"):
+printf("PASS 4. Factorizations, variation identities and product rule.\n"):
+printf("Monomial intersection generators = %a\n",intersectionMons):
+completedQS:=4:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 5. The chart B = wD
+
+# Appendix B.2. Compute the extensions of the normalized quantities on the complementary
+# chart. Check their vanishing on branch II and the four successive equations at w = 0. The
+# nonzero determinant gives local coordinates transverse to branch II. The argument in
+# Section 3.5.2 uses these coordinates at the exceptional direction.
+
+if completedQS = 4 then
+hD:=map(p->expand(subs(B=w*D,p)/D),F):
+ordD:=tdeg(D,L,N,k,t,w,A,J,C,E):
+for i to 14 do
+    requireTrue(type(hD[i],polynom(rational,[D,L,N,k,t,w,A,J,C,E])),
+                ["chart D polynomial extension",i]):
+    nfzero(hD[i],[L,N,k,t],ordD,["chart D ideal",i])
+end do:
+edge:=subs(w=0,hD):
+checkzero(edge[7]+36*L/935,"edge g7"):
+checkzero(subs(L=0,edge[9])+4*N/135,"edge g9"):
+checkzero(subs({L=0,N=0},edge[10])+1008*k/21505,"edge g10"):
+checkzero(subs({L=0,N=0,k=0},edge[12])+16*t/405,"edge g12"):
+rowsD:=[7,9,10,12]:
+varsD:=[L,N,k,t]:
+jacD:=Matrix(4,4,(i,j)->subs(branchII,diff(edge[rowsD[i]],varsD[j]))):
+detD:=factor(LinearAlgebra:-Determinant(jacD)):
+checkzero(detD-(-36/935)*(-4/135)*(-1008/21505)*(-16/405),"edge determinant"):
+requireTrue(detD>0,"edge determinant is positive"):
+checkzero(detD-28672/13572343125,"Appendix B.2 determinant in chart D"):
+printf("PASS 5. The complementary chart has determinant %a on the edge.\n",detD):
+completedQS:=5:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+
+# Group 6. Eleven cycles and a limiting center
+
+# Section 3.5.2 and Appendix B.2. Verify the remaining four independent coordinates, the
+# moment ratio and the scaled coefficient constraint. The choice q = 2160 - sqrt(894898)
+# gives the polynomial with simple positive roots 1 through 11. Further tests treat
+# coincident roots, the signs at q = 0 and q = 1430, the recurrence at B = k = eta, and the
+# first integral at eta = 0.
+
+if completedQS = 5 then
+# The seven pivots have nonzero constant slopes. On their graph
+# use nu,tau,L,W as the four remaining transverse coordinates.
+trans:=[B*g[7],B*g[10],s11,s12]:
+varsB:=[nu,tau,L,W]:
+jacB:=Matrix(4,4,(i,j)->diff(trans[i],varsB[j])):
+detB:=factor(LinearAlgebra:-Determinant(jacB)):
+checkzero(detB+28672*B^6*k/26818950015,"Appendix B.2 determinant in chart B"):
+checkzero(detB-(-12*B/187)*(-336*B/4301)*(-8*B^3/1235)*(8*B*k/243),
+          "four independent coordinates at B*k nonzero"):
+printf("Jacobian determinant on the graph = %a\n",detB):
+
+# Verify the moment relation by differentiating Cs^(h+1)*Sn,
+# then using 3*Sn^2=1-Cs^6. The integral of the derivative vanishes.
+deriv:=-(h+1)*(1-X^6)/3+X^6:
+checkzero(3*deriv-((h+4)*X^6-(h+1)),"moment recurrence"):
+momentRatio:=proc(j::nonnegint)
+    if irem(j,2)<>0 then error "only even moments have a nonzero denominator" end if;
+    return (j+1)/(j+4)
+end proc:
+checkzero(momentRatio(26)-27/30,"I32 over I26"):
+checkzero(momentRatio(30)-31/34,"I36 over I30"):
+gam:=33/31*momentRatio(30)/momentRatio(26):
+checkzero(gam-55/51,"scaled relation"):
+requireTrue((14-9)+(14-14)=(14-11)+(14-12),"matching scaling powers"):
+
+# As a cross-check, first evaluate at eleven coincident roots.
+Pstar:=expand((w^2+11*w+q)*(w-1)^11):
+checkzero(coeff(Pstar,w,12),"missing twelfth power"):
+b8:=coeff(Pstar,w,8):
+b10:=coeff(Pstar,w,10):
+b11:=coeff(Pstar,w,11):
+checkzero(b8-(3168-165*q),"coefficient 8"):
+checkzero(b10-(440-11*q),"coefficient 10"):
+checkzero(b11-(q-66),"coefficient 11"):
+gap:=expand(b8-gam*b10*b11):
+ends:=[subs(q=0,gap),subs(q=40,gap)]:
+requireTrue(ends[1]>0 and ends[2]<0,"opposite signs at the two endpoints"):
+printf("Scaled constant = %a, endpoint values = %a\n",gam,ends):
+
+# A direct choice with eleven distinct roots 1,...,11.
+Pdistinct:=expand((w^2+66*w+q)*mul(w-i,i=1..11)):
+checkzero(coeff(Pdistinct,w,12),"no twelfth power with distinct roots"):
+b8d:=coeff(Pdistinct,w,8):
+b10d:=coeff(Pdistinct,w,10):
+b11d:=coeff(Pdistinct,w,11):
+checkzero(b8d-(20952360-32670*q),"distinct roots coefficient 8"):
+checkzero(b10d-(94380-66*q),"distinct roots coefficient 10"):
+checkzero(b11d-(q-2431),"distinct roots coefficient 11"):
+gapd:=expand(b8d-gam*b10d*b11d):
+checkzero(gapd-1210*((q-2160)^2-894898)/17,"quadratic identity"):
+qstar:=2160-sqrt(894898):
+requireTrue((2160-1430)^2<894898 and 894898<2160^2,"qstar in (0,1430)"):
+checkzero(expand(subs(q=qstar,gapd)),"exact choice of q"):
+# Let a = mu14*s14. Prescribe the other eleven transverse coordinates.
+# Use the product identity to recover the missing coefficient of w^8.
+target:=subs(q=qstar,Pdistinct):
+for j in [1,2,3,4,5,6,7,8,10,11,12,14] do
+    scaled[j]:=amp*small^(14-j)*coeff(target,w,j-1)/mu[j]
+end do:
+scaled[9]:=33*scaled[11]*scaled[12]/(31*scaled[14]):
+testpoly:=add(normal(mu[j]*scaled[j]/(amp*small^(14-j)))*w^(j-1),
+             j in indexList):
+checkzero(expand(subs(mu[14]=gam*31*mu[11]*mu[12]/(33*mu[9]),
+                   testpoly)-target),"full scaled limiting polynomial"):
+printf("The scaled coefficients give the prescribed polynomial exactly.\n"):
+endsd:=[subs(q=0,gapd),subs(q=1430,gapd)]:
+requireTrue(endsd=[268385260,-25765740],"distinct roots endpoint values"):
+for j to 11 do
+    checkzero(subs(w=j,Pdistinct),"prescribed positive root"):
+    checkzero(subs(w=j,diff(Pdistinct,w))
+        -(j^2+66*j+q)*(-1)^(11-j)*(j-1)!*(11-j)!,"simple root")
+end do:
+printf("Roots 1 to 11, endpoint values at 0 and 1430 = %a\n",endsd):
+printf("Exact q = %a\n",qstar):
+
+# Direct evaluation of the original recurrence along B=k=eta.
+pathA:=[0,0,eta,0,0,0]:
+pathQ:=[-1,0,0,-eta,0,0]:
+pathR:=[0,0,0,eta,0,0,eta^2/3]:
+pathG:=focusList(14,pathA,pathQ,pathR):
+requireTrue(pathG=[0$13,-352*eta^4/38285],"order fourteen along the path"):
+pt:={A=0,B=eta,C=0,D=0,E=0,J=0,L=0,N=0,k=eta,t=0}:
+requireTrue(subs(pt,Vgraph)=[op(pathA[2..6]),op(pathQ[2..6]),op(pathR)],
+            "path parameters on the graph"):
+checkzero(diff(u^6+3*v^2,u)*v-diff(u^6+3*v^2,v)*u^5,"limiting first integral"):
+printf("Path focus quantities = %a\n",pathG):
+printf("PASS 6. Transversality, scaling, endpoint signs and limiting center.\n"):
+completedQS:=6:
+else
+    error "execute the worksheet from the beginning in order"
+end if:
+if completedQS=6 then
+    printf("All six algebraic checks passed.\n")
+end if:
+
+# Scope of verification. The worksheet checks the finite polynomial calculations and the
+# symbolic identities used at arbitrary degree. Section 3.5.2 supplies the induction,
+# analytic displacement argument, zero count and persistence of the eleven simple positive
+# roots.

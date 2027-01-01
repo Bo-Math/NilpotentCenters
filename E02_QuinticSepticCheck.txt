@@ -1,0 +1,202 @@
+#:: E02. Radial quintic-septic family. Independent calculation for Appendix B.1
+#:: System (32), equation (47) and Theorem 1.2(iii). Run the groups in order.
+#:: Everything is computed over the rationals. No other worksheet is needed.
+#:: D5 denotes the paper's D, the coefficient of u*v^4 in the first equation.
+
+restart:
+stepE02:=0:
+
+#:: Group 1. A recursive calculation of the fourteen focus quantities
+#:: For H[d,i] and T[d,i], i is the exponent of v. Starting at T[2*m+8,0],
+#:: compute only the coefficients requested by the recurrence. Each call with
+#:: a new parameter list has its own cache. The last group uses a separate
+#:: forward calculation as a check on the direction of the recurrence.
+
+zeroE02:=proc(p,label)
+    if expand(p)<>0 then error "Nonzero residual in %1",label end if
+end proc:
+
+focusE02:=proc(V::list,n::posint)
+    local aa,bb,rr,T,H,cache,dummy;
+    if nops(V)<>17 then error "Expected seventeen parameters" end if;
+    aa:=[0,op(V[1..5])];
+    bb:=[-1,op(V[6..10])];
+    rr:=V[11..17];
+    cache:=table();
+
+    H:=proc(d,i)
+        if d<2 or i<0 or i>d then return 0 end if;
+        if d=2 then
+            if i=2 then return 3 else return 0 end if
+        end if;
+        if i=d then return 0 end if;
+        return -T(d,i+1)/(d-i)
+    end proc;
+
+    T:=proc(d,k)
+        local g,s,j,i;
+        if assigned(cache[d,k]) then return cache[d,k] end if;
+        g:=0;
+        s:=d-4;
+        for j from 0 to 5 do
+            i:=k-j;
+            if 0<=i and i<s and aa[j+1]<>0 then
+                g:=g+(s-i)*aa[j+1]*H(s,i)
+            end if;
+            if 0<i+1 and i+1<=s and bb[j+1]<>0 then
+                g:=g+(i+1)*bb[j+1]*H(s,i+1)
+            end if
+        end do;
+        s:=d-6;
+        for j from 0 to 6 do
+            i:=k-j;
+            if 0<=i and i<=s and rr[j+1]<>0 then
+                g:=g+s*rr[j+1]*H(s,i)
+            end if
+        end do;
+        cache[d,k]:=expand(g);
+        return cache[d,k]
+    end proc;
+
+    return [seq(T(2*dummy+8,0),dummy=1..n)]
+end proc:
+
+originalE02:=[A,B,C,D5,E,b1,b2,b3,b4,b5,r0,r1,r2,r3,r4,r5,r6]:
+fullE02:=focusE02(originalE02,14):
+countsE02:=map(p->`if`(type(p,`+`),nops(p),1),fullE02):
+if countsE02<>[1,1,4,5,15,19,45,62,126,176,323,458,779,1103] then
+    error "Unexpected raw support sizes %1",countsE02
+end if:
+zeroE02(fullE02[1]-6*b1/5,"G1"):
+zeroE02(fullE02[2]-48*r0/7,"G2"):
+zeroE02(fullE02[3]-2*(B+b3)/3+2*A*b1/3+7*b1*b2/15,"G3"):
+printf("PASS 1. Support sizes from G1 to G14 = %a.\n",countsE02):
+stepE02:=1:
+
+#:: Group 2. Seven pivots on the graph of equation (47)
+#:: Set b2=L-2*A, b4=(N-C)/2, r1=J, r3=S and r5=T5. At each step
+#:: replace the next unknown by an indeterminate U and then by zero.
+#:: Comparing the two calculations verifies the entire affine dependence.
+#:: All subsequent unknowns remain free during this test.
+
+if stepE02<>1 then error "Run Group 1 first" end if:
+pivotsE02:=[[1,6,6/5],[2,11,48/7],[3,8,2/3],[4,13,48/55],
+            [5,10,90/91],[6,15,16/45],[8,17,720/1729]]:
+graphE02:=[A,B,C,D5,E,b1,L-2*A,b3,(N-C)/2,b5,r0,J,r2,S,r4,T5,r6]:
+for tripleE02 in pivotsE02 do
+    mE02,indexE02,slopeE02:=op(tripleE02):
+    graphE02[indexE02]:=U:
+    withUE02:=focusE02(graphE02,mE02)[mE02]:
+    graphE02[indexE02]:=0:
+    atZeroE02:=focusE02(graphE02,mE02)[mE02]:
+    zeroE02(withUE02-atZeroE02-slopeE02*U,["affine pivot",mE02]):
+    graphE02[indexE02]:=expand(-atZeroE02/slopeE02)
+end do:
+claimE02:=[0,L-2*A,-B,(N-C)/2,2*B*L/15-D5/5,0,J,0,S,B*J,T5,
+           D5*J/5+B*((L/5-2*A/3)*J+S/3)]:
+for iE02 from 6 to 17 do
+    zeroE02(graphE02[iE02]-claimE02[iE02-5],["graph coordinate",iE02])
+end do:
+printf("PASS 2. Seven pivot slopes and the complete graph (47).\n"):
+stepE02:=2:
+
+#:: Group 3. Odd indices and residual equations
+#:: Recompute the recurrence after each specialization of the ten free
+#:: coordinates. Removing the sextic R while holding the quintic fixed
+#:: leaves the six odd-index quantities through G11 unchanged.
+
+if stepE02<>2 then error "Run Group 2 first" end if:
+onGraphE02:=proc(a,b,c,d,e,l,nn,j,s,tau,n)
+    local v;
+    v:=[a,b,c,d,e,0,l-2*a,-b,(nn-c)/2,2*b*l/15-d/5,
+        0,j,0,s,b*j,tau,d*j/5+b*((l/5-2*a/3)*j+s/3)];
+    return focusE02(v,n)
+end proc:
+restrictedE02:=onGraphE02(A,B,C,D5,E,L,N,J,S,T5,11):
+pureE02:=onGraphE02(A,B,C,D5,E,L,N,0,0,0,11):
+for iE02 from 1 by 2 to 11 do
+    zeroE02(restrictedE02[iE02]-pureE02[iE02],["R=0 comparison",iE02])
+end do:
+for iE02 in [1,2,3,4,5,6,8] do
+    zeroE02(restrictedE02[iE02],["vanishing after elimination",iE02])
+end do:
+zeroE02(restrictedE02[7]-12*(10*A*B*L-3*D5*L-3*B*L^2-5*B*N)/935,"G7"):
+zeroE02(onGraphE02(A,0,C,D5,E,0,N,J,S,T5,9)[9]+4*D5*N/135,"G9 at B=L=0"):
+n0E02:=2*A*L-3*z*L/5-3*L^2/5:
+c0E02:=12*A*z/5-18*z^2/25+2*A*L/5-21*z*L/25-3*L^2/25:
+zeroE02(onGraphE02(A,B,C,B*z,E,L,n0E02,J,S,T5,9)[9]
+        -2*B*L*(C-c0E02)/81,"G9 on D=B*z"):
+zeroE02(onGraphE02(A,B,c0E02,B*z,E,L,n0E02,J,S,T5,11)[11]
+        +8*B^3*L/1235,"G11 at C=C0"):
+printf("PASS 3. Odd-index comparison and the G7, G9 and G11 identities.\n"):
+stepE02:=3:
+
+#:: Group 4. Hamiltonian quintic part and the final obstruction
+#:: On L=N=0 put r3=2*A*J+k and r5=C*J/2+t. Check the two cases
+#:: B=0 and D=B*z, then impose t=(2*A-3*z/5)*k and C=Cstar.
+
+if stepE02<>3 then error "Run Group 3 first" end if:
+hamE02:=(b,c,d,tau,n)->onGraphE02(A,b,c,d,E,0,0,J,2*A*J+k,c*J/2+tau,n):
+zeroE02(hamE02(B,C,D5,t,10)[10]+336*(B*(t-2*A*k)+3*D5*k/5)/4301,
+        "G10 at L=N=0"):
+zeroE02(onGraphE02(A,0,C,D5,E,0,0,J,2*A*J,C*J/2+t,12)[12]
+        +16*D5*t/405,"G12 at B=k=0"):
+tzE02:=(2*A-3*z/5)*k:
+cstarE02:=12*A*z/5-18*z^2/25:
+hE02:=hamE02(B,C,B*z,tzE02,13):
+zeroE02(hE02[12]-8*B*k*(C-cstarE02)/243,"G12 on D=B*z"):
+zeroE02(hE02[13],"G13 on D=B*z"):
+lastE02:=hamE02(B,cstarE02,B*z,tzE02,14):
+for iE02 to 13 do
+    zeroE02(lastE02[iE02],["vanishing at C=Cstar",iE02])
+end do:
+zeroE02(lastE02[14]+352*B^3*k/38285,"G14 at C=Cstar"):
+printf("PASS 4. On the final graph G1 through G13 vanish, G14 = %a.\n",
+       lastE02[14]):
+stepE02:=4:
+
+#:: Group 5. Forward calculation at the order-fourteen example
+#:: At eta=1 in Section 3.5.1 build every homogeneous coefficient
+#:: in increasing degree. This calculation is independent of focusE02.
+
+if stepE02<>4 then error "Run Group 4 first" end if:
+forwardE02:=proc()
+    local a,b,r,H,res,d,s,i,j,h,vals;
+    a:=[0,0,1,0,0,0];
+    b:=[-1,0,0,-1,0,0];
+    r:=[0,0,0,1,0,0,1/3];
+    H:=table();
+    H[2]:=[0,0,3];
+    vals:=[];
+    for d from 4 by 2 to 36 do
+        res:=Array(0..d,fill=0);
+        s:=d-4;
+        if s>=2 then
+            for i from 0 to s do
+                h:=H[s][i+1];
+                for j from 0 to 5 do
+                    if i<s then res[i+j]:=res[i+j]+(s-i)*a[j+1]*h end if;
+                    if i>0 then res[i+j-1]:=res[i+j-1]+i*b[j+1]*h end if
+                end do
+            end do
+        end if;
+        s:=d-6;
+        if s>=2 then
+            for i from 0 to s do
+                for j from 0 to 6 do
+                    res[i+j]:=res[i+j]+s*r[j+1]*H[s][i+1]
+                end do
+            end do
+        end if;
+        H[d]:=[seq(-res[i+1]/(d-i),i=0..d-1),0];
+        if d>=10 then vals:=[op(vals),res[0]] end if
+    end do;
+    return vals
+end proc:
+exampleE02:=forwardE02():
+if exampleE02<>[0$13,-352/38285] then
+    error "Order-fourteen example failed"
+end if:
+printf("PASS 5. Forward calculation through degree 36 = %a.\n",exampleE02):
+stepE02:=5:
+printf("E02 COMPLETE. All checks passed.\n"):
